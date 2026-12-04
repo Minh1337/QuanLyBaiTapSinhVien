@@ -12,7 +12,7 @@ import java.util.Locale;
 /** Lưu tài khoản, lớp học phần, bài tập và bài nộp bằng SQLite. */
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String TEN_CSDL = "QuanLyHocTap.db";
-    private static final int PHIEN_BAN_CSDL = 3;
+    private static final int PHIEN_BAN_CSDL = 6;
 
     public static final String BANG_TAI_KHOAN = "tai_khoan";
     public static final String BANG_LOP_HOC_PHAN = "lop_hoc_phan";
@@ -20,6 +20,11 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public static final String BANG_BAI_TAP = "bai_tap";
     public static final String BANG_BAI_NOP = "bai_nop";
     public static final String BANG_VIEC_CA_NHAN = "bai_ca_nhan";
+    public static final String BANG_CAU_HOI_TRAC_NGHIEM = "cau_hoi_trac_nghiem";
+    public static final String BANG_DAP_AN_TRAC_NGHIEM = "dap_an_trac_nghiem";
+    public static final String BANG_LAN_LAM_TRAC_NGHIEM = "lan_lam_trac_nghiem";
+    public static final String BANG_DAP_AN_LAN_LAM = "dap_an_lan_lam";
+    public static final String BANG_MA_KHOI_PHUC = "ma_khoi_phuc";
 
     public DatabaseHelper(Context boiCanh) { super(boiCanh, TEN_CSDL, null, PHIEN_BAN_CSDL); }
 
@@ -35,25 +40,33 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     @Override public void onUpgrade(SQLiteDatabase coSoDuLieu, int phienBanCu, int phienBanMoi) {
-        // Giữ lại tài khoản khi nâng cấp cơ sở dữ liệu cũ.
-        if (phienBanCu < 2) {
+        // Thêm cấu trúc còn thiếu và giữ nguyên các bảng dữ liệu cũ.
+        if (bangTonTai(coSoDuLieu, BANG_TAI_KHOAN)) {
             themCotNeuChuaCo(coSoDuLieu, BANG_TAI_KHOAN, "ho_ten", "TEXT NOT NULL DEFAULT ''");
             themCotNeuChuaCo(coSoDuLieu, BANG_TAI_KHOAN, "ma_so", "TEXT NOT NULL DEFAULT ''");
-            taoCacBangDuLieu(coSoDuLieu);
-            taoQuanTriVienMacDinh(coSoDuLieu);
         }
-        if (phienBanCu < 3) {
+        if (bangTonTai(coSoDuLieu, BANG_BAI_TAP)) {
             themCotNeuChuaCo(coSoDuLieu, BANG_BAI_TAP, "tep_uri", "TEXT NOT NULL DEFAULT ''");
             themCotNeuChuaCo(coSoDuLieu, BANG_BAI_TAP, "tep_ten", "TEXT NOT NULL DEFAULT ''");
+            themCotNeuChuaCo(coSoDuLieu, BANG_BAI_TAP, "loai_bai", "TEXT NOT NULL DEFAULT 'TU_LUAN'");
+            themCotNeuChuaCo(coSoDuLieu, BANG_BAI_TAP, "so_lan_lam", "INTEGER NOT NULL DEFAULT 1");
         }
+        taoCacBangDuLieu(coSoDuLieu);
+        taoQuanTriVienMacDinh(coSoDuLieu);
+        if (phienBanCu < 5) chuyenBaiTracNghiemCuSangLichSu(coSoDuLieu);
     }
 
     private void taoCacBangDuLieu(SQLiteDatabase coSoDuLieu) {
         coSoDuLieu.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_account_code ON " + BANG_TAI_KHOAN + "(ma_so) WHERE ma_so <> ''");
         coSoDuLieu.execSQL("CREATE TABLE IF NOT EXISTS " + BANG_LOP_HOC_PHAN + " (id INTEGER PRIMARY KEY AUTOINCREMENT, ma_lop TEXT NOT NULL UNIQUE, ten_hoc_phan TEXT NOT NULL, hoc_ky TEXT NOT NULL DEFAULT '', nam_hoc TEXT NOT NULL DEFAULT '', giao_vien_id INTEGER NOT NULL, trang_thai TEXT NOT NULL DEFAULT 'ACTIVE', tao_luc INTEGER NOT NULL, luu_tru_luc INTEGER, FOREIGN KEY(giao_vien_id) REFERENCES " + BANG_TAI_KHOAN + "(id))");
         coSoDuLieu.execSQL("CREATE TABLE IF NOT EXISTS " + BANG_THANH_VIEN_LOP + " (id INTEGER PRIMARY KEY AUTOINCREMENT, lop_id INTEGER NOT NULL, sinh_vien_id INTEGER NOT NULL, tham_gia_luc INTEGER NOT NULL, UNIQUE(lop_id, sinh_vien_id), FOREIGN KEY(lop_id) REFERENCES " + BANG_LOP_HOC_PHAN + "(id) ON DELETE CASCADE, FOREIGN KEY(sinh_vien_id) REFERENCES " + BANG_TAI_KHOAN + "(id))");
-        coSoDuLieu.execSQL("CREATE TABLE IF NOT EXISTS " + BANG_BAI_TAP + " (id INTEGER PRIMARY KEY AUTOINCREMENT, lop_id INTEGER NOT NULL, tieu_de TEXT NOT NULL, yeu_cau TEXT NOT NULL, tep_uri TEXT NOT NULL DEFAULT '', tep_ten TEXT NOT NULL DEFAULT '', han_nop INTEGER NOT NULL, nguoi_tao_id INTEGER NOT NULL, tao_luc INTEGER NOT NULL, cap_nhat_luc INTEGER NOT NULL, trang_thai TEXT NOT NULL DEFAULT 'ACTIVE', FOREIGN KEY(lop_id) REFERENCES " + BANG_LOP_HOC_PHAN + "(id), FOREIGN KEY(nguoi_tao_id) REFERENCES " + BANG_TAI_KHOAN + "(id))");
+        coSoDuLieu.execSQL("CREATE TABLE IF NOT EXISTS " + BANG_BAI_TAP + " (id INTEGER PRIMARY KEY AUTOINCREMENT, lop_id INTEGER NOT NULL, tieu_de TEXT NOT NULL, yeu_cau TEXT NOT NULL, tep_uri TEXT NOT NULL DEFAULT '', tep_ten TEXT NOT NULL DEFAULT '', loai_bai TEXT NOT NULL DEFAULT 'TU_LUAN', so_lan_lam INTEGER NOT NULL DEFAULT 1, han_nop INTEGER NOT NULL, nguoi_tao_id INTEGER NOT NULL, tao_luc INTEGER NOT NULL, cap_nhat_luc INTEGER NOT NULL, trang_thai TEXT NOT NULL DEFAULT 'ACTIVE', FOREIGN KEY(lop_id) REFERENCES " + BANG_LOP_HOC_PHAN + "(id), FOREIGN KEY(nguoi_tao_id) REFERENCES " + BANG_TAI_KHOAN + "(id))");
         coSoDuLieu.execSQL("CREATE TABLE IF NOT EXISTS " + BANG_BAI_NOP + " (id INTEGER PRIMARY KEY AUTOINCREMENT, bai_tap_id INTEGER NOT NULL, sinh_vien_id INTEGER NOT NULL, noi_dung TEXT NOT NULL DEFAULT '', tep_uri TEXT NOT NULL DEFAULT '', tep_ten TEXT NOT NULL DEFAULT '', nop_luc INTEGER NOT NULL, trang_thai TEXT NOT NULL DEFAULT 'SUBMITTED', diem REAL, nhan_xet TEXT NOT NULL DEFAULT '', danh_gia_luc INTEGER, UNIQUE(bai_tap_id, sinh_vien_id), FOREIGN KEY(bai_tap_id) REFERENCES " + BANG_BAI_TAP + "(id), FOREIGN KEY(sinh_vien_id) REFERENCES " + BANG_TAI_KHOAN + "(id))");
+        coSoDuLieu.execSQL("CREATE TABLE IF NOT EXISTS " + BANG_CAU_HOI_TRAC_NGHIEM + " (id INTEGER PRIMARY KEY AUTOINCREMENT, bai_tap_id INTEGER NOT NULL, noi_dung TEXT NOT NULL, lua_chon_a TEXT NOT NULL, lua_chon_b TEXT NOT NULL, lua_chon_c TEXT NOT NULL, lua_chon_d TEXT NOT NULL, dap_an_dung INTEGER NOT NULL, thu_tu INTEGER NOT NULL, FOREIGN KEY(bai_tap_id) REFERENCES " + BANG_BAI_TAP + "(id) ON DELETE CASCADE)");
+        coSoDuLieu.execSQL("CREATE TABLE IF NOT EXISTS " + BANG_DAP_AN_TRAC_NGHIEM + " (id INTEGER PRIMARY KEY AUTOINCREMENT, bai_nop_id INTEGER NOT NULL, cau_hoi_id INTEGER NOT NULL, dap_an_chon INTEGER NOT NULL, UNIQUE(bai_nop_id, cau_hoi_id), FOREIGN KEY(bai_nop_id) REFERENCES " + BANG_BAI_NOP + "(id) ON DELETE CASCADE, FOREIGN KEY(cau_hoi_id) REFERENCES " + BANG_CAU_HOI_TRAC_NGHIEM + "(id) ON DELETE CASCADE)");
+        coSoDuLieu.execSQL("CREATE TABLE IF NOT EXISTS " + BANG_LAN_LAM_TRAC_NGHIEM + " (id INTEGER PRIMARY KEY AUTOINCREMENT, bai_tap_id INTEGER NOT NULL, sinh_vien_id INTEGER NOT NULL, lan_thu INTEGER NOT NULL, nop_luc INTEGER NOT NULL, diem REAL NOT NULL, UNIQUE(bai_tap_id, sinh_vien_id, lan_thu), FOREIGN KEY(bai_tap_id) REFERENCES " + BANG_BAI_TAP + "(id) ON DELETE CASCADE, FOREIGN KEY(sinh_vien_id) REFERENCES " + BANG_TAI_KHOAN + "(id))");
+        coSoDuLieu.execSQL("CREATE TABLE IF NOT EXISTS " + BANG_DAP_AN_LAN_LAM + " (id INTEGER PRIMARY KEY AUTOINCREMENT, lan_lam_id INTEGER NOT NULL, cau_hoi_id INTEGER NOT NULL, dap_an_chon INTEGER NOT NULL, UNIQUE(lan_lam_id, cau_hoi_id), FOREIGN KEY(lan_lam_id) REFERENCES " + BANG_LAN_LAM_TRAC_NGHIEM + "(id) ON DELETE CASCADE, FOREIGN KEY(cau_hoi_id) REFERENCES " + BANG_CAU_HOI_TRAC_NGHIEM + "(id))");
+        coSoDuLieu.execSQL("CREATE TABLE IF NOT EXISTS " + BANG_MA_KHOI_PHUC + " (tai_khoan_id INTEGER PRIMARY KEY, ma_xac_nhan TEXT NOT NULL, het_han INTEGER NOT NULL, so_lan_sai INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(tai_khoan_id) REFERENCES " + BANG_TAI_KHOAN + "(id) ON DELETE CASCADE)");
         coSoDuLieu.execSQL("CREATE TABLE IF NOT EXISTS " + BANG_VIEC_CA_NHAN + " (id INTEGER PRIMARY KEY AUTOINCREMENT, sinh_vien_id INTEGER NOT NULL, ten_mon TEXT NOT NULL DEFAULT '', tieu_de TEXT NOT NULL, ghi_chu TEXT NOT NULL DEFAULT '', han_nop INTEGER NOT NULL, uu_tien TEXT NOT NULL DEFAULT 'Vừa', trang_thai TEXT NOT NULL DEFAULT 'TODO', tao_luc INTEGER NOT NULL, FOREIGN KEY(sinh_vien_id) REFERENCES " + BANG_TAI_KHOAN + "(id))");
         coSoDuLieu.execSQL("CREATE INDEX IF NOT EXISTS idx_class_teacher ON " + BANG_LOP_HOC_PHAN + "(giao_vien_id, trang_thai)");
         coSoDuLieu.execSQL("CREATE INDEX IF NOT EXISTS idx_member_student ON " + BANG_THANH_VIEN_LOP + "(sinh_vien_id)");
@@ -62,12 +75,25 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         coSoDuLieu.execSQL("CREATE INDEX IF NOT EXISTS idx_personal_student ON " + BANG_VIEC_CA_NHAN + "(sinh_vien_id, han_nop)");
     }
 
+    private boolean bangTonTai(SQLiteDatabase coSoDuLieu, String tenBang) {
+        Cursor c = coSoDuLieu.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name=?", new String[]{tenBang});
+        boolean tonTai = c.moveToFirst();
+        c.close();
+        return tonTai;
+    }
     private void themCotNeuChuaCo(SQLiteDatabase coSoDuLieu, String table, String column, String definition) {
         Cursor c = coSoDuLieu.rawQuery("PRAGMA table_info(" + table + ")", null);
         boolean exists = false;
         while (c.moveToNext()) if (column.equalsIgnoreCase(c.getString(c.getColumnIndexOrThrow("name")))) exists = true;
         c.close();
         if (!exists) coSoDuLieu.execSQL("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
+    }
+
+    private void chuyenBaiTracNghiemCuSangLichSu(SQLiteDatabase coSoDuLieu) {
+        coSoDuLieu.execSQL("INSERT OR IGNORE INTO " + BANG_LAN_LAM_TRAC_NGHIEM + " (bai_tap_id,sinh_vien_id,lan_thu,nop_luc,diem) "
+                + "SELECT b.id,n.sinh_vien_id,1,n.nop_luc,COALESCE(n.diem,0) FROM " + BANG_BAI_NOP + " n JOIN " + BANG_BAI_TAP + " b ON b.id=n.bai_tap_id WHERE b.loai_bai='TRAC_NGHIEM'");
+        coSoDuLieu.execSQL("INSERT OR IGNORE INTO " + BANG_DAP_AN_LAN_LAM + " (lan_lam_id,cau_hoi_id,dap_an_chon) "
+                + "SELECT h.id,d.cau_hoi_id,d.dap_an_chon FROM " + BANG_DAP_AN_TRAC_NGHIEM + " d JOIN " + BANG_BAI_NOP + " n ON n.id=d.bai_nop_id JOIN " + BANG_LAN_LAM_TRAC_NGHIEM + " h ON h.bai_tap_id=n.bai_tap_id AND h.sinh_vien_id=n.sinh_vien_id AND h.lan_thu=1");
     }
 
     private void taoQuanTriVienMacDinh(SQLiteDatabase coSoDuLieu) {
@@ -107,6 +133,48 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         if (!laQuanTriVien(maTaiKhoanThucHien)) return false;
         ContentValues v = new ContentValues(); v.put("mat_khau", matKhau.trim());
         return getWritableDatabase().update(BANG_TAI_KHOAN, v, "id=? AND vai_tro<>'ADMIN'", new String[]{String.valueOf(maTaiKhoanDich)}) > 0;
+    }
+
+    public boolean taoMaKhoiPhuc(String email, String maXacNhan) {
+        SQLiteDatabase coSoDuLieu = getWritableDatabase();
+        Cursor c = coSoDuLieu.rawQuery("SELECT id FROM " + BANG_TAI_KHOAN + " WHERE LOWER(email)=? AND vai_tro IN ('TEACHER','STUDENT') AND trang_thai=1", new String[]{email.trim().toLowerCase(Locale.ROOT)});
+        if (!c.moveToFirst()) { c.close(); return false; }
+        int maTaiKhoan = c.getInt(0); c.close();
+        ContentValues giaTri = new ContentValues(); giaTri.put("tai_khoan_id", maTaiKhoan);
+        giaTri.put("ma_xac_nhan", maXacNhan); giaTri.put("het_han", System.currentTimeMillis() + 10 * 60 * 1000L);
+        giaTri.put("so_lan_sai", 0);
+        return coSoDuLieu.insertWithOnConflict(BANG_MA_KHOI_PHUC, null, giaTri, SQLiteDatabase.CONFLICT_REPLACE) != -1;
+    }
+
+    public void xoaMaKhoiPhuc(String email, String maXacNhan) {
+        getWritableDatabase().delete(BANG_MA_KHOI_PHUC,
+                "tai_khoan_id IN (SELECT id FROM " + BANG_TAI_KHOAN + " WHERE LOWER(email)=?) AND ma_xac_nhan=?",
+                new String[]{email.trim().toLowerCase(Locale.ROOT), maXacNhan});
+    }
+
+    public boolean datLaiMatKhauBangMa(String email, String maXacNhan, String matKhauMoi) {
+        if (matKhauMoi == null || matKhauMoi.trim().length() < 6) return false;
+        SQLiteDatabase coSoDuLieu = getWritableDatabase();
+        coSoDuLieu.beginTransaction();
+        try {
+            Cursor c = coSoDuLieu.rawQuery("SELECT m.tai_khoan_id,m.ma_xac_nhan,m.het_han,m.so_lan_sai FROM " + BANG_MA_KHOI_PHUC + " m JOIN " + BANG_TAI_KHOAN + " t ON t.id=m.tai_khoan_id WHERE LOWER(t.email)=? AND t.vai_tro IN ('TEACHER','STUDENT') AND t.trang_thai=1", new String[]{email.trim().toLowerCase(Locale.ROOT)});
+            if (!c.moveToFirst()) { c.close(); return false; }
+            int maTaiKhoan = c.getInt(0), soLanSai = c.getInt(3);
+            String maDaLuu = c.getString(1); long hetHan = c.getLong(2); c.close();
+            if (System.currentTimeMillis() > hetHan || soLanSai >= 5) {
+                coSoDuLieu.delete(BANG_MA_KHOI_PHUC, "tai_khoan_id=?", new String[]{String.valueOf(maTaiKhoan)});
+                coSoDuLieu.setTransactionSuccessful(); return false;
+            }
+            if (!maDaLuu.equals(maXacNhan)) {
+                ContentValues sai = new ContentValues(); sai.put("so_lan_sai", soLanSai + 1);
+                coSoDuLieu.update(BANG_MA_KHOI_PHUC, sai, "tai_khoan_id=?", new String[]{String.valueOf(maTaiKhoan)});
+                coSoDuLieu.setTransactionSuccessful(); return false;
+            }
+            ContentValues moi = new ContentValues(); moi.put("mat_khau", matKhauMoi.trim());
+            boolean daDoi = coSoDuLieu.update(BANG_TAI_KHOAN, moi, "id=?", new String[]{String.valueOf(maTaiKhoan)}) == 1;
+            if (daDoi) coSoDuLieu.delete(BANG_MA_KHOI_PHUC, "tai_khoan_id=?", new String[]{String.valueOf(maTaiKhoan)});
+            coSoDuLieu.setTransactionSuccessful(); return daDoi;
+        } finally { coSoDuLieu.endTransaction(); }
     }
 
     public boolean taoLop(int maTaiKhoanThucHien, String maSo, String tenMon, String hocKy, String namHoc, int maGiaoVien) {
@@ -164,9 +232,171 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         SQLiteDatabase coSoDuLieu = getWritableDatabase();
         if (!giaoVienPhuTrachLop(coSoDuLieu, maGiaoVien, maLop)) return false;
         ContentValues v = new ContentValues(); v.put("lop_id", maLop); v.put("tieu_de", tieuDe.trim());
-        v.put("yeu_cau", yeuCau.trim()); v.put("tep_uri", tepUri); v.put("tep_ten", tepTen); v.put("han_nop", hanNop); v.put("nguoi_tao_id", maGiaoVien);
+        v.put("yeu_cau", yeuCau.trim()); v.put("tep_uri", tepUri); v.put("tep_ten", tepTen); v.put("loai_bai", "TU_LUAN"); v.put("han_nop", hanNop); v.put("nguoi_tao_id", maGiaoVien);
         v.put("tao_luc", System.currentTimeMillis()); v.put("cap_nhat_luc", System.currentTimeMillis());
         return coSoDuLieu.insert(BANG_BAI_TAP, null, v) != -1;
+    }
+
+    public boolean taoBaiTracNghiem(int maGiaoVien, int maLop, String tieuDe, String yeuCau,
+                                    long hanNop, int soLanToiDa, ArrayList<CauHoiTracNghiem> danhSachCauHoi) {
+        SQLiteDatabase coSoDuLieu = getWritableDatabase();
+        if (!giaoVienPhuTrachLop(coSoDuLieu, maGiaoVien, maLop) || soLanToiDa < 1 || soLanToiDa > 20 || !danhSachCauHoiHopLe(danhSachCauHoi)) return false;
+        long bayTapId = -1;
+        coSoDuLieu.beginTransaction();
+        try {
+            ContentValues baiTap = new ContentValues();
+            baiTap.put("lop_id", maLop); baiTap.put("tieu_de", tieuDe.trim()); baiTap.put("yeu_cau", yeuCau.trim());
+            baiTap.put("tep_uri", ""); baiTap.put("tep_ten", ""); baiTap.put("loai_bai", "TRAC_NGHIEM");
+            baiTap.put("so_lan_lam", soLanToiDa);
+            baiTap.put("han_nop", hanNop); baiTap.put("nguoi_tao_id", maGiaoVien);
+            baiTap.put("tao_luc", System.currentTimeMillis()); baiTap.put("cap_nhat_luc", System.currentTimeMillis());
+            bayTapId = coSoDuLieu.insert(BANG_BAI_TAP, null, baiTap);
+            if (bayTapId == -1 || !chenDanhSachCauHoi(coSoDuLieu, (int) bayTapId, danhSachCauHoi)) return false;
+            coSoDuLieu.setTransactionSuccessful();
+        } catch (Exception e) {
+            return false;
+        } finally {
+            coSoDuLieu.endTransaction();
+        }
+        return true;
+    }
+
+    public boolean suaBaiTracNghiem(int maGiaoVien, int maBaiTap, String tieuDe, String yeuCau,
+                                    long hanNop, int soLanToiDa, ArrayList<CauHoiTracNghiem> danhSachCauHoi) {
+        SQLiteDatabase coSoDuLieu = getWritableDatabase();
+        if (!giaoVienPhuTrachBaiTap(coSoDuLieu, maGiaoVien, maBaiTap) || soLanToiDa < 1 || soLanToiDa > 20 || !danhSachCauHoiHopLe(danhSachCauHoi)) return false;
+        Cursor daNop = coSoDuLieu.rawQuery("SELECT id FROM " + BANG_BAI_NOP + " WHERE bai_tap_id=? LIMIT 1", new String[]{String.valueOf(maBaiTap)});
+        boolean coBaiNop = daNop.moveToFirst(); daNop.close();
+        if (coBaiNop) return false;
+        coSoDuLieu.beginTransaction();
+        try {
+            ContentValues baiTap = new ContentValues(); baiTap.put("tieu_de", tieuDe.trim()); baiTap.put("yeu_cau", yeuCau.trim());
+            baiTap.put("han_nop", hanNop); baiTap.put("so_lan_lam", soLanToiDa); baiTap.put("cap_nhat_luc", System.currentTimeMillis());
+            if (coSoDuLieu.update(BANG_BAI_TAP, baiTap, "id=? AND loai_bai='TRAC_NGHIEM' AND trang_thai='ACTIVE'", new String[]{String.valueOf(maBaiTap)}) == 0) return false;
+            coSoDuLieu.delete(BANG_CAU_HOI_TRAC_NGHIEM, "bai_tap_id=?", new String[]{String.valueOf(maBaiTap)});
+            if (!chenDanhSachCauHoi(coSoDuLieu, maBaiTap, danhSachCauHoi)) return false;
+            coSoDuLieu.setTransactionSuccessful();
+        } catch (Exception e) {
+            return false;
+        } finally {
+            coSoDuLieu.endTransaction();
+        }
+        return true;
+    }
+
+    public boolean capNhatSoLanLamTracNghiem(int maGiaoVien, int maBaiTap, int soLanToiDa) {
+        SQLiteDatabase coSoDuLieu = getWritableDatabase();
+        if (soLanToiDa < 1 || soLanToiDa > 20 || !giaoVienPhuTrachBaiTap(coSoDuLieu, maGiaoVien, maBaiTap)) return false;
+        ContentValues giaTri = new ContentValues(); giaTri.put("so_lan_lam", soLanToiDa);
+        return coSoDuLieu.update(BANG_BAI_TAP, giaTri, "id=? AND loai_bai='TRAC_NGHIEM' AND trang_thai='ACTIVE'", new String[]{String.valueOf(maBaiTap)}) > 0;
+    }
+
+    private boolean danhSachCauHoiHopLe(ArrayList<CauHoiTracNghiem> danhSachCauHoi) {
+        if (danhSachCauHoi == null || danhSachCauHoi.isEmpty()) return false;
+        for (CauHoiTracNghiem cauHoi : danhSachCauHoi) {
+            if (cauHoi == null || cauHoi.layNoiDung().trim().isEmpty() || cauHoi.layDapAnDung() < 0 || cauHoi.layDapAnDung() > 3) return false;
+            for (String luaChon : cauHoi.layLuaChon()) if (luaChon == null || luaChon.trim().isEmpty()) return false;
+        }
+        return true;
+    }
+
+    private boolean chenDanhSachCauHoi(SQLiteDatabase coSoDuLieu, int maBaiTap, ArrayList<CauHoiTracNghiem> danhSachCauHoi) {
+        for (int i = 0; i < danhSachCauHoi.size(); i++) {
+            CauHoiTracNghiem cauHoi = danhSachCauHoi.get(i);
+            String[] luaChon = cauHoi.layLuaChon();
+            ContentValues giaTri = new ContentValues(); giaTri.put("bai_tap_id", maBaiTap); giaTri.put("noi_dung", cauHoi.layNoiDung().trim());
+            giaTri.put("lua_chon_a", luaChon[0].trim()); giaTri.put("lua_chon_b", luaChon[1].trim());
+            giaTri.put("lua_chon_c", luaChon[2].trim()); giaTri.put("lua_chon_d", luaChon[3].trim());
+            giaTri.put("dap_an_dung", cauHoi.layDapAnDung()); giaTri.put("thu_tu", i + 1);
+            if (coSoDuLieu.insert(BANG_CAU_HOI_TRAC_NGHIEM, null, giaTri) == -1) return false;
+        }
+        return true;
+    }
+
+    public int demCauHoiTracNghiem(int maTaiKhoan, int maBaiTap) {
+        ArrayList<CauHoiTracNghiem> cauHoi = layCauHoiTracNghiem(maTaiKhoan, maBaiTap);
+        return cauHoi.size();
+    }
+
+    public int demSoLuotDaLam(int maSinhVien, int maBaiTap) {
+        Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM " + BANG_LAN_LAM_TRAC_NGHIEM + " h JOIN " + BANG_BAI_TAP + " b ON b.id=h.bai_tap_id JOIN " + BANG_LOP_HOC_PHAN + " l ON l.id=b.lop_id JOIN " + BANG_THANH_VIEN_LOP + " m ON m.lop_id=l.id AND m.sinh_vien_id=h.sinh_vien_id JOIN " + BANG_TAI_KHOAN + " u ON u.id=h.sinh_vien_id AND u.vai_tro='STUDENT' AND u.trang_thai=1 WHERE h.bai_tap_id=? AND h.sinh_vien_id=? AND b.loai_bai='TRAC_NGHIEM' AND b.trang_thai='ACTIVE' AND l.trang_thai='ACTIVE'", new String[]{String.valueOf(maBaiTap), String.valueOf(maSinhVien)});
+        int soLan = c.moveToFirst() ? c.getInt(0) : 0;
+        c.close();
+        return soLan;
+    }
+
+    public ArrayList<CauHoiTracNghiem> layCauHoiTracNghiem(int maTaiKhoan, int maBaiTap) {
+        ArrayList<CauHoiTracNghiem> danhSachCauHoi = new ArrayList<>();
+        SQLiteDatabase coSoDuLieu = getReadableDatabase();
+        Cursor taiKhoan = coSoDuLieu.rawQuery("SELECT vai_tro FROM " + BANG_TAI_KHOAN + " WHERE id=? AND trang_thai=1", new String[]{String.valueOf(maTaiKhoan)});
+        if (!taiKhoan.moveToFirst()) { taiKhoan.close(); return danhSachCauHoi; }
+        String vaiTro = taiKhoan.getString(0); taiKhoan.close();
+        String sql;
+        if ("TEACHER".equals(vaiTro)) {
+            sql = "SELECT q.id,q.thu_tu,q.noi_dung,q.lua_chon_a,q.lua_chon_b,q.lua_chon_c,q.lua_chon_d,q.dap_an_dung FROM " + BANG_CAU_HOI_TRAC_NGHIEM + " q JOIN " + BANG_BAI_TAP + " b ON b.id=q.bai_tap_id JOIN " + BANG_LOP_HOC_PHAN + " l ON l.id=b.lop_id WHERE b.id=? AND b.loai_bai='TRAC_NGHIEM' AND l.giao_vien_id=? AND l.trang_thai='ACTIVE' AND b.trang_thai='ACTIVE' ORDER BY q.thu_tu";
+        } else if ("STUDENT".equals(vaiTro)) {
+            sql = "SELECT q.id,q.thu_tu,q.noi_dung,q.lua_chon_a,q.lua_chon_b,q.lua_chon_c,q.lua_chon_d,q.dap_an_dung FROM " + BANG_CAU_HOI_TRAC_NGHIEM + " q JOIN " + BANG_BAI_TAP + " b ON b.id=q.bai_tap_id JOIN " + BANG_LOP_HOC_PHAN + " l ON l.id=b.lop_id JOIN " + BANG_THANH_VIEN_LOP + " m ON m.lop_id=l.id WHERE b.id=? AND b.loai_bai='TRAC_NGHIEM' AND m.sinh_vien_id=? AND l.trang_thai='ACTIVE' AND b.trang_thai='ACTIVE' ORDER BY q.thu_tu";
+        } else return danhSachCauHoi;
+        Cursor c = coSoDuLieu.rawQuery(sql, new String[]{String.valueOf(maBaiTap), String.valueOf(maTaiKhoan)});
+        while (c.moveToNext()) danhSachCauHoi.add(new CauHoiTracNghiem(c.getInt(0), c.getInt(1), c.getString(2), c.getString(3), c.getString(4), c.getString(5), c.getString(6), c.getInt(7)));
+        c.close();
+        return danhSachCauHoi;
+    }
+
+    public boolean nopBaiTracNghiem(int maSinhVien, int maBaiTap, ArrayList<Integer> dapAnDaChon) {
+        SQLiteDatabase coSoDuLieu = getWritableDatabase();
+        if (!laTaiKhoanHoatDong(coSoDuLieu, maSinhVien, "STUDENT") || dapAnDaChon == null || dapAnDaChon.isEmpty()) return false;
+        coSoDuLieu.beginTransaction();
+        try {
+            Cursor baiTap = coSoDuLieu.rawQuery("SELECT b.han_nop,b.so_lan_lam,n.id,n.trang_thai FROM " + BANG_BAI_TAP + " b JOIN " + BANG_LOP_HOC_PHAN + " l ON l.id=b.lop_id AND l.trang_thai='ACTIVE' JOIN " + BANG_THANH_VIEN_LOP + " m ON m.lop_id=l.id JOIN " + BANG_TAI_KHOAN + " u ON u.id=m.sinh_vien_id AND u.vai_tro='STUDENT' AND u.trang_thai=1 LEFT JOIN " + BANG_BAI_NOP + " n ON n.bai_tap_id=b.id AND n.sinh_vien_id=m.sinh_vien_id WHERE b.id=? AND m.sinh_vien_id=? AND b.loai_bai='TRAC_NGHIEM' AND b.trang_thai='ACTIVE'", new String[]{String.valueOf(maBaiTap), String.valueOf(maSinhVien)});
+            if (!baiTap.moveToFirst()) { baiTap.close(); return false; }
+            long hanNop = baiTap.getLong(0); int soLanToiDa = baiTap.getInt(1); boolean daNop = !baiTap.isNull(2);
+            baiTap.close();
+            Cursor demLuot = coSoDuLieu.rawQuery("SELECT COUNT(*) FROM " + BANG_LAN_LAM_TRAC_NGHIEM + " WHERE bai_tap_id=? AND sinh_vien_id=?", new String[]{String.valueOf(maBaiTap), String.valueOf(maSinhVien)});
+            int soLuotDaLam = demLuot.moveToFirst() ? demLuot.getInt(0) : 0; demLuot.close();
+            long hienTai = System.currentTimeMillis();
+            boolean duocNop = soLuotDaLam < soLanToiDa && (!daNop || hienTai < hanNop);
+            if (!duocNop) return false;
+
+            Cursor cauHoi = coSoDuLieu.rawQuery("SELECT id,dap_an_dung FROM " + BANG_CAU_HOI_TRAC_NGHIEM + " WHERE bai_tap_id=? ORDER BY thu_tu", new String[]{String.valueOf(maBaiTap)});
+            ArrayList<Integer> maCauHoi = new ArrayList<>(); ArrayList<Integer> dapAnDung = new ArrayList<>();
+            while (cauHoi.moveToNext()) { maCauHoi.add(cauHoi.getInt(0)); dapAnDung.add(cauHoi.getInt(1)); }
+            cauHoi.close();
+            if (maCauHoi.isEmpty() || maCauHoi.size() != dapAnDaChon.size()) return false;
+            int soCauDung = 0;
+            for (int i = 0; i < dapAnDaChon.size(); i++) {
+                Integer luaChon = dapAnDaChon.get(i);
+                if (luaChon == null || luaChon < 0 || luaChon > 3) return false;
+                if (luaChon.equals(dapAnDung.get(i))) soCauDung++;
+            }
+            double diem = Math.round(soCauDung * 1000.0 / maCauHoi.size()) / 100.0;
+            int lanThu = soLuotDaLam + 1;
+            ContentValues lanLam = new ContentValues(); lanLam.put("bai_tap_id", maBaiTap); lanLam.put("sinh_vien_id", maSinhVien);
+            lanLam.put("lan_thu", lanThu); lanLam.put("nop_luc", hienTai); lanLam.put("diem", diem);
+            long lanLamId = coSoDuLieu.insert(BANG_LAN_LAM_TRAC_NGHIEM, null, lanLam);
+            if (lanLamId == -1) return false;
+            for (int i = 0; i < maCauHoi.size(); i++) {
+                ContentValues dapAnCu = new ContentValues(); dapAnCu.put("lan_lam_id", lanLamId);
+                dapAnCu.put("cau_hoi_id", maCauHoi.get(i)); dapAnCu.put("dap_an_chon", dapAnDaChon.get(i));
+                if (coSoDuLieu.insert(BANG_DAP_AN_LAN_LAM, null, dapAnCu) == -1) return false;
+            }
+            ContentValues baiNop = new ContentValues(); baiNop.put("bai_tap_id", maBaiTap); baiNop.put("sinh_vien_id", maSinhVien);
+            baiNop.put("noi_dung", ""); baiNop.put("tep_uri", ""); baiNop.put("tep_ten", ""); baiNop.put("nop_luc", hienTai);
+            baiNop.put("trang_thai", hienTai > hanNop ? "LATE" : "GRADED"); baiNop.put("diem", diem);
+            baiNop.put("nhan_xet", "Điểm được chấm tự động theo đáp án trắc nghiệm."); baiNop.put("danh_gia_luc", hienTai);
+            long baiNopId = coSoDuLieu.insertWithOnConflict(BANG_BAI_NOP, null, baiNop, SQLiteDatabase.CONFLICT_REPLACE);
+            if (baiNopId == -1) return false;
+            for (int i = 0; i < maCauHoi.size(); i++) {
+                ContentValues dapAn = new ContentValues(); dapAn.put("bai_nop_id", baiNopId); dapAn.put("cau_hoi_id", maCauHoi.get(i)); dapAn.put("dap_an_chon", dapAnDaChon.get(i));
+                if (coSoDuLieu.insert(BANG_DAP_AN_TRAC_NGHIEM, null, dapAn) == -1) return false;
+            }
+            coSoDuLieu.setTransactionSuccessful();
+            return true;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            coSoDuLieu.endTransaction();
+        }
     }
 
     public boolean suaBaiTap(int maGiaoVien, int maBaiTap, String tieuDe, String yeuCau, String tepUri, String tepTen, long hanNop) {
@@ -187,9 +417,10 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     public boolean nopBai(int maSinhVien, int maBaiTap, String cauTraLoi, String uriTep, String tenTep) {
         SQLiteDatabase coSoDuLieu = getWritableDatabase();
-        Cursor c = coSoDuLieu.rawQuery("SELECT a.han_nop,s.trang_thai FROM " + BANG_BAI_TAP + " a JOIN " + BANG_LOP_HOC_PHAN + " l ON l.id=a.lop_id AND l.trang_thai='ACTIVE' JOIN " + BANG_THANH_VIEN_LOP + " m ON m.lop_id=a.lop_id JOIN " + BANG_TAI_KHOAN + " u ON u.id=m.sinh_vien_id AND u.vai_tro='STUDENT' AND u.trang_thai=1 LEFT JOIN " + BANG_BAI_NOP + " s ON s.bai_tap_id=a.id AND s.sinh_vien_id=m.sinh_vien_id WHERE a.id=? AND m.sinh_vien_id=? AND a.trang_thai='ACTIVE'", new String[]{String.valueOf(maBaiTap), String.valueOf(maSinhVien)});
+        Cursor c = coSoDuLieu.rawQuery("SELECT a.han_nop,s.trang_thai,a.loai_bai FROM " + BANG_BAI_TAP + " a JOIN " + BANG_LOP_HOC_PHAN + " l ON l.id=a.lop_id AND l.trang_thai='ACTIVE' JOIN " + BANG_THANH_VIEN_LOP + " m ON m.lop_id=a.lop_id JOIN " + BANG_TAI_KHOAN + " u ON u.id=m.sinh_vien_id AND u.vai_tro='STUDENT' AND u.trang_thai=1 LEFT JOIN " + BANG_BAI_NOP + " s ON s.bai_tap_id=a.id AND s.sinh_vien_id=m.sinh_vien_id WHERE a.id=? AND m.sinh_vien_id=? AND a.trang_thai='ACTIVE'", new String[]{String.valueOf(maBaiTap), String.valueOf(maSinhVien)});
         if (!c.moveToFirst()) { c.close(); return false; }
-        long due = c.getLong(0); String trangThaiCu = c.getString(1); c.close();
+        long due = c.getLong(0); String trangThaiCu = c.getString(1), loaiBai = c.getString(2); c.close();
+        if (!"TU_LUAN".equals(loaiBai)) return false;
         long now = System.currentTimeMillis();
         boolean duocNop = trangThaiCu == null || "RESUBMIT".equals(trangThaiCu)
                 || now < due && ("SUBMITTED".equals(trangThaiCu) || "LATE".equals(trangThaiCu) || "GRADED".equals(trangThaiCu));
@@ -232,7 +463,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     }
 
     public TaiKhoan kiemTraDangNhap(String email, String matKhau) {
-        Cursor c = getReadableDatabase().rawQuery("SELECT id,email,mat_khau,vai_tro,trang_thai FROM " + BANG_TAI_KHOAN + " WHERE LOWER(email)=? AND mat_khau=?", new String[]{email.trim().toLowerCase(), matKhau.trim()});
+        Cursor c = getReadableDatabase().rawQuery("SELECT id,email,mat_khau,vai_tro,trang_thai FROM " + BANG_TAI_KHOAN + " WHERE LOWER(email)=? AND mat_khau=?", new String[]{email.trim().toLowerCase(Locale.ROOT), matKhau.trim()});
         TaiKhoan account = docTaiKhoan(c); c.close(); return account;
     }
 

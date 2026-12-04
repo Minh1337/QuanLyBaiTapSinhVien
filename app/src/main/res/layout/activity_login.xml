@@ -160,6 +160,19 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/btnQuenMatKhau"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:padding="8dp"
+            android:text="Quên mật khẩu?"
+            android:textColor="@color/text_link"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/layoutForm" />
+
         <!-- Nút Đăng nhập -->
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnThucHienDangNhap"
@@ -174,7 +187,7 @@
             android:textStyle="bold"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/layoutForm" />
+            app:layout_constraintTop_toBottomOf="@+id/btnQuenMatKhau" />
 
         <!-- Dòng chữ nhỏ dưới cùng -->
         <TextView

@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/khungTrangChu"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FCF7FA"
-    android:fitsSystemWindows="true"
-    android:orientation="vertical"
-    android:paddingTop="16dp">
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FCF7FA"
+        android:orientation="vertical"
+        android:paddingTop="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -155,4 +160,20 @@
         android:paddingTop="8dp"
         android:paddingEnd="16dp"
         android:paddingBottom="14dp" />
-</LinearLayout>
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/nutTroLy"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="76dp"
+        android:background="@drawable/bg_chatbot_button"
+        android:clickable="true"
+        android:contentDescription="Mở trợ lý thông tin"
+        android:elevation="8dp"
+        android:focusable="true"
+        android:padding="13dp"
+        android:src="@drawable/ic_chatbot" />
+</FrameLayout>

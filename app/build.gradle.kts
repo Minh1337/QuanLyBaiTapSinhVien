@@ -1,6 +1,14 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
+
+val cauHinhMay = Properties()
+val tepCauHinhMay = rootProject.file("local.properties")
+if (tepCauHinhMay.exists()) tepCauHinhMay.inputStream().use { cauHinhMay.load(it) }
+val matKhauUngDung = cauHinhMay.getProperty("gmailAppPassword", "").filterNot { it.isWhitespace() }
+val matKhauDaEscape = matKhauUngDung.replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
     namespace = "com.example.quanlybaitapsinhvien"
@@ -12,8 +20,9 @@ android {
         applicationId = "com.example.quanlybaitapsinhvien"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 5
+        versionName = "1.4"
+        buildConfigField("String", "GMAIL_APP_PASSWORD", "\"$matKhauDaEscape\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -25,6 +34,10 @@ android {
             }
         }
     }
+    buildFeatures { buildConfig = true }
+    packaging {
+        resources.excludes += setOf("META-INF/NOTICE.md", "META-INF/LICENSE.md")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -32,6 +45,8 @@ android {
 }
 
 dependencies {
+    implementation("com.sun.mail:android-mail:1.6.8")
+    implementation("com.sun.mail:android-activation:1.6.8")
     implementation(libs.activity.ktx)
     implementation(libs.appcompat)
     implementation(libs.constraintlayout)

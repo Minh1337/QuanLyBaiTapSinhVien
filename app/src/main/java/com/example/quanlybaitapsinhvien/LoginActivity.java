@@ -24,8 +24,10 @@ public class LoginActivity extends AppCompatActivity {
         oMatKhau = findViewById(R.id.etMatKhau);
         Button nutDangNhap = findViewById(R.id.btnThucHienDangNhap);
         View nutQuayLai = findViewById(R.id.btnQuayLai);
+        View nutQuenMatKhau = findViewById(R.id.btnQuenMatKhau);
         nutDangNhap.setOnClickListener(v -> dangNhap());
         nutQuayLai.setOnClickListener(v -> finish());
+        nutQuenMatKhau.setOnClickListener(v -> startActivity(new Intent(this, QuenMatKhauActivity.class)));
     }
 
     private void dangNhap() {
