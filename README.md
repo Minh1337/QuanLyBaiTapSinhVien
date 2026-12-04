@@ -14,14 +14,17 @@
 ### Giáo viên
 
 - Xem các lớp được phân công và danh sách sinh viên trong lớp.
-- Tạo, sửa hoặc thu hồi bài tập; nhập yêu cầu, hạn nộp và đính kèm tệp hướng dẫn.
+- Tạo bài tự luận hoặc bài trắc nghiệm; bài tự luận hỗ trợ yêu cầu, hạn nộp và tệp hướng dẫn.
+- Nhập câu hỏi trắc nghiệm từ CSV, xem trước danh sách và đáp án trước khi giao bài.
 - Xem trạng thái nộp và tiến độ theo từng sinh viên.
-- Mở bài nộp, chấm điểm, ghi nhận xét hoặc yêu cầu sinh viên nộp lại.
+- Bài trắc nghiệm được chấm tự động; giáo viên xem câu trả lời từng sinh viên, có thể điều chỉnh điểm hoặc yêu cầu làm lại.
+- Sửa câu hỏi trắc nghiệm khi chưa có sinh viên nộp; sau khi đã có bài nộp chỉ sửa thông tin và hạn bài.
 
 ### Sinh viên
 
 - Xem lớp đang tham gia, bài được giáo viên giao, yêu cầu, hạn nộp và tệp hướng dẫn.
 - Nộp câu trả lời hoặc tệp; xem trạng thái, điểm và nhận xét; sửa bài theo điều kiện của bài tập.
+- Làm bài trắc nghiệm, chọn một đáp án cho mỗi câu và xem điểm tự động sau khi nộp. Có thể sửa đáp án trước hạn hoặc khi giáo viên yêu cầu làm lại.
 - Tự tạo, sửa, xóa và theo dõi việc cá nhân; tìm kiếm, lọc và sắp xếp danh sách.
 - Xem lịch tuần, thống kê và chia sẻ dữ liệu CSV của tài khoản đang đăng nhập.
 
@@ -42,7 +45,7 @@ Khi khởi tạo cơ sở dữ liệu mới, ứng dụng tạo sẵn tài kho�
 - SQLite cục bộ thông qua `SQLiteOpenHelper`.
 - Gradle Wrapper; thư viện Android được khai báo trong Version Catalog.
 - Mã gói: `com.example.quanlybaitapsinhvien`.
-- Phiên bản ứng dụng: 1.1 (`versionCode` 2); phiên bản SQLite: 7.
+- Phiên bản ứng dụng: 1.2 (`versionCode` 3); phiên bản SQLite: 8.
 - Android tối thiểu: API 24.
 
 ## Mở và chạy ứng dụng
@@ -62,13 +65,21 @@ SQLite lưu dữ liệu trong thiết bị. Các bảng chính:
 | `tai_khoan` | Email, mật khẩu demo, vai trò, trạng thái, họ tên và mã số |
 | `lop_hoc_phan` | Mã lớp, học phần, học kỳ, năm học, giáo viên phụ trách và trạng thái lưu trữ |
 | `thanh_vien_lop` | Quan hệ sinh viên tham gia lớp |
-| `bai_tap` | Đề bài, yêu cầu, tệp hướng dẫn, hạn nộp và trạng thái |
+| `bai_tap` | Loại bài, đề bài, yêu cầu, tệp hướng dẫn, hạn nộp và trạng thái |
 | `bai_nop` | Câu trả lời/tệp sinh viên nộp, thời gian nộp, trạng thái, điểm và nhận xét |
+| `cau_hoi_trac_nghiem` | Câu hỏi, bốn lựa chọn và đáp án đúng |
+| `dap_an_trac_nghiem` | Lựa chọn của sinh viên trong bài nộp trắc nghiệm |
 | `bai_ca_nhan` | Việc riêng do sinh viên tự quản lý |
+
+### Nhập câu hỏi trắc nghiệm từ CSV
+
+Ứng dụng đọc CSV mã hóa UTF-8, dùng dấu chấm phẩy (`;`) để phân cách cột. File cần dòng tiêu đề và sáu cột theo thứ tự `CauHoi;A;B;C;D;DapAn`. Mỗi dòng dữ liệu là một câu hỏi; đáp án đúng ghi `A`, `B`, `C` hoặc `D`. Mỗi câu tính điểm bằng nhau, điểm tổng quy đổi về thang 10; sinh viên cần chọn đáp án cho tất cả câu trước khi nộp. Để phù hợp bộ đọc CSV đơn giản trong đồ án, không đặt dấu `;` hoặc xuống dòng trong nội dung một ô.
+
+File ví dụ có sẵn tại [Mau_cau_hoi_trac_nghiem.csv](Mau_cau_hoi_trac_nghiem.csv). Giáo viên chọn **Trắc nghiệm từ CSV**, nhập file, kiểm tra danh sách và xác nhận giao bài. Ứng dụng báo số dòng lỗi nếu file sai định dạng; câu hỏi chưa được lưu cho tới khi giáo viên lưu bài. Sinh viên xem điểm của mình; phần đối chiếu câu trả lời và đáp án đúng dành cho giáo viên.
 
 Thông tin bài tập cá nhân, lịch, thống kê và dữ liệu CSV được giới hạn theo tài khoản sinh viên hiện đăng nhập. Báo cáo giáo viên chỉ lấy tiến độ của các lớp giáo viên được phân công.
 
-Khi nâng cấp từ bản 1.0 trên nhánh `master` (SQLite phiên bản 6), ứng dụng giữ tài khoản và các bảng dữ liệu cũ, sau đó tạo các bảng cho chức năng mới. Môn học, bài trắc nghiệm và tiến độ theo cấu trúc cũ không tự chuyển thành lớp học phần và bài tập mới. Quản trị viên cần tạo lớp và xếp sinh viên lại trong giao diện mới; dữ liệu bảng cũ không bị xóa.
+Khi nâng cấp từ bản 1.0 trên nhánh `master` (SQLite phiên bản 6), ứng dụng giữ tài khoản và các bảng dữ liệu cũ, sau đó tạo các bảng cho chức năng mới. Bản 1.2 nâng CSDL từ phiên bản 7 lên 8, thêm loại bài và các bảng câu hỏi/đáp án; bài cũ mặc định là tự luận. Môn học, bài trắc nghiệm và tiến độ theo cấu trúc cũ không tự chuyển thành lớp học phần và bài tập mới. Quản trị viên cần tạo lớp và xếp sinh viên lại trong giao diện mới; dữ liệu bảng cũ không bị xóa.
 
 ## Giới hạn của bản đồ án
 

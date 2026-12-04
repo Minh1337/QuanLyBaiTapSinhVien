@@ -1,5 +1,12 @@
 # Tiến độ ứng dụng quản lý bài tập sinh viên
 
+## Báo cáo cuối kỳ cập nhật (04/12/2026)
+
+- Đã cập nhật trực tiếp `BaoCao/Bao_cao.docx` theo bố cục mẫu cuối kỳ do người dùng cung cấp. Bản Word 20 trang gồm phần mở đầu, bốn chương, tài liệu tham khảo và phụ lục; có từ điển chi tiết 8 bảng SQLite, năm hình/sơ đồ, 20 ca kiểm thử, kịch bản demo và phân công 6 phần.
+- Nội dung phản ánh đúng mã ở worktree này: ứng dụng 1.2, SQLite 8, bài trắc nghiệm CSV còn cho sửa đáp án trước hạn hoặc khi giáo viên yêu cầu nộp lại; chưa có giới hạn số lượt hay bảng lịch sử lượt làm. Không lấy chức năng quên mật khẩu/chatbot từ thư mục dự án khác gán vào bản này.
+- Đã chạy `:app:assembleDebug` và `:app:testDebugUnitTest` thành công sau khi đặt `ANDROID_HOME`. `:app:lintDebug` chưa đạt: 5 lỗi và 76 cảnh báo. Chưa xác nhận giao diện trắc nghiệm và migration 7→8 trên thiết bị trong lần rà soát này.
+- Đã kết xuất Word ra PDF nội bộ để xem đủ 20 trang và kiểm tra không tràn lề. Mẫu báo cáo gốc ở Downloads không bị thay đổi. Trang bìa vẫn để trống tên trường, giảng viên, họ tên và mã số 6 thành viên để nhóm điền đúng thông tin.
+
 ## Yêu cầu đã thống nhất
 
 - Ứng dụng Android dùng Java và XML, tông hồng và tím theo thiết kế Figma.
@@ -18,6 +25,12 @@
 Kiến thức sổ tay tập trung vào Activity, XML layout, View, EditText, kiểm tra dữ liệu, Toast, ListView/Adapter, ArrayList, CRUD, tìm kiếm/sắp xếp, Menu và Intent. Sổ tay ghi rõ SQLite hoặc Room, lưu trạng thái, API/HTTP, bảo mật và kiến trúc ứng dụng chưa được dạy sâu. Vì vậy chỉ dùng SQLite ở mức cần thiết cho tài khoản, lớp và bài nộp; các màn hình và luồng thao tác tiếp tục theo ví dụ Java/XML căn bản trong môn. Không yêu cầu máy chủ, Firebase hay kiến trúc phức tạp để hoàn thành đồ án.
 
 ## Trạng thái mã nguồn lúc lưu
+
+- Cập nhật ngày 04/12/2026 trên nhánh `codex/promote-student-app-to-master`: bổ sung bài trắc nghiệm nhập từ CSV, tăng `versionName` lên 1.2, `versionCode` lên 3 và SQLite từ phiên bản 7 lên 8. Bài tập cũ tự nhận loại `TU_LUAN`; migration thêm cột và bảng mới, không xóa bảng cũ.
+- Giáo viên chọn loại bài “Tự luận” hoặc “Trắc nghiệm từ CSV”. File dùng UTF-8, dấu `;`, tiêu đề `CauHoi;A;B;C;D;DapAn`; mỗi câu có 4 phương án và một đáp án đúng. Ứng dụng kiểm tra dòng sai, hiện số câu và cho xem trước trước khi lưu. Có file ví dụ `Mau_cau_hoi_trac_nghiem.csv`.
+- Câu hỏi được lưu trong `cau_hoi_trac_nghiem`; lựa chọn của sinh viên gắn với `bai_nop` qua `dap_an_trac_nghiem`. Sinh viên chọn đáp án cho tất cả câu, nộp và được chấm tự động trên thang 10. Được sửa câu trả lời trước hạn hoặc khi giáo viên yêu cầu nộp lại. Giáo viên xem câu trả lời từng người và đáp án đúng; chỉ thay câu hỏi khi chưa có bài nộp.
+- README và prompt dự án đã cập nhật. `:app:assembleDebug` thành công ngày 04/12/2026; APK debug được tạo tại `app/build/outputs/apk/debug/app-debug.apk`. Chưa chạy luồng giao diện và nhập CSV trên điện thoại; chưa xác nhận migration trực tiếp từ CSDL phiên bản 7 trên thiết bị.
+- Tài liệu Word cục bộ `BaoCao/Bao_cao.docx` đã có sẵn và không được sửa trong đợt này.
 
 - Bản mã nguồn nền được hoàn thiện trên nhánh `feature/homepage-branding-and-report` và được đưa lên nhánh mặc định `master`.
 - Bản hoàn thiện trên nhánh tính năng dùng SQLite phiên bản 3. Khi đưa lên `master`, đã nâng lên phiên bản 7 để tương thích với CSDL phiên bản 6 của bản cũ: giữ tài khoản và các bảng legacy, thêm cột thông tin tài khoản cùng các bảng mới; lớp/môn theo cấu trúc cũ cần được tạo và xếp lại trong giao diện mới.
@@ -39,9 +52,9 @@ Kiến thức sổ tay tập trung vào Activity, XML layout, View, EditText, ki
 
 ## Việc cần làm tiếp
 
-1. Cấu hình JDK ổn định cho Android Studio/Gradle vì JDK dùng để kiểm tra hiện nằm trong thư mục tạm.
-2. Chạy `:app:assembleDebug` cho bản mới trên `master` và kiểm tra nâng cấp trực tiếp từ CSDL phiên bản 6; xác nhận tài khoản cũ đăng nhập được.
-3. Rà tiếp các trường hợp chưa thử trên thiết bị: nộp bài kèm tệp sinh viên, nộp trễ, chấm điểm 0, sửa bài sau hạn khi giáo viên yêu cầu nộp lại, khóa tài khoản và đổi giáo viên.
+1. Cài APK mới trên thiết bị có SQLite phiên bản 7 để kiểm tra migration lên phiên bản 8 và xác nhận tài khoản/lớp/bài cũ còn nguyên.
+2. Thử tạo bài trắc nghiệm từ file mẫu và CSV tự soạn; kiểm tra báo lỗi theo dòng, xem trước, nộp bài, tự chấm, sửa trước hạn và xem chi tiết đáp án ở quyền giáo viên.
+3. Rà các trường hợp chưa thử trên thiết bị: nộp bài kèm tệp sinh viên, nộp trễ, chấm điểm 0, sửa bài sau hạn khi giáo viên yêu cầu nộp lại, khóa tài khoản và đổi giáo viên.
 4. Kiểm tra nâng cấp từ cơ sở dữ liệu phiên bản 1, trùng mã lớp/thành viên và bảo vệ quản trị viên duy nhất.
 
 ## Giới hạn của bản demo, không phải việc bắt buộc
