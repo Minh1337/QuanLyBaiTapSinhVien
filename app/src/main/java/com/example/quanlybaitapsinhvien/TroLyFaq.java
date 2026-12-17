@@ -26,7 +26,7 @@ public class TroLyFaq {
                 "Cách xếp lớp?", "Cách đổi giáo viên?", "Cách lưu trữ lớp?"};
         if ("TEACHER".equals(vaiTro)) return new String[]{
                 "Tôi có bao nhiêu lớp?", "Có bao nhiêu bài chờ chấm?", "Cách giao bài?",
-                "Cách nhập CSV?", "Cách chấm bài?"};
+                "Cách nhập CSV?", "Cách chấm bài?", "Cách xuất điểm Excel?"};
         return new String[]{
                 "Bài nào sắp đến hạn?", "Tôi đã nộp bao nhiêu bài?", "Tôi có bao nhiêu lớp?",
                 "Cách nộp bài?", "Cách làm lại trắc nghiệm?", "Cách thêm việc cá nhân?"};
@@ -83,6 +83,8 @@ public class TroLyFaq {
             return "Khi giao bài, chọn Trắc nghiệm từ CSV rồi chọn tệp câu hỏi theo mẫu Mau_cau_hoi_trac_nghiem.csv. Kiểm tra số câu và số lượt làm tối đa trước khi lưu.";
         if (q.contains("cham bai"))
             return "Vào lớp bạn phụ trách, chọn bài đã giao rồi mở bài nộp của sinh viên. Nhập điểm và nhận xét để lưu, hoặc yêu cầu nộp lại khi cần.";
+        if (q.contains("excel") || q.contains("xuat diem") || q.contains("bang diem"))
+            return "Mở lớp phụ trách để xuất bảng tổng hợp điểm trắc nghiệm của môn, hoặc mở chi tiết một bài trắc nghiệm rồi bấm nút Xuất bảng điểm Excel (.xlsx) ở cuối màn hình. Bạn có thể chọn Lưu vào máy hoặc Chia sẻ.";
         return khongHieu();
     }
 

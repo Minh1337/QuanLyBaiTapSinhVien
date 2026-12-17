@@ -5,8 +5,10 @@ plugins {
 }
 
 val cauHinhMay = Properties()
-val tepCauHinhMay = rootProject.file("local.properties")
-if (tepCauHinhMay.exists()) tepCauHinhMay.inputStream().use { cauHinhMay.load(it) }
+val noiDungCauHinhMay = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orNull
+if (noiDungCauHinhMay != null) {
+    noiDungCauHinhMay.reader().use { cauHinhMay.load(it) }
+}
 val matKhauUngDung = cauHinhMay.getProperty("gmailAppPassword", "").filterNot { it.isWhitespace() }
 val matKhauDaEscape = matKhauUngDung.replace("\\", "\\\\").replace("\"", "\\\"")
 

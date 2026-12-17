@@ -6,8 +6,12 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /** Lưu tài khoản, lớp học phần, bài tập và bài nộp bằng SQLite. */
 public class DatabaseHelper extends SQLiteOpenHelper {
@@ -26,17 +30,30 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public static final String BANG_DAP_AN_LAN_LAM = "dap_an_lan_lam";
     public static final String BANG_MA_KHOI_PHUC = "ma_khoi_phuc";
 
-    public DatabaseHelper(Context boiCanh) { super(boiCanh, TEN_CSDL, null, PHIEN_BAN_CSDL); }
+    private final Context boiCanh;
+
+    public DatabaseHelper(Context boiCanh) {
+        super(boiCanh, TEN_CSDL, null, PHIEN_BAN_CSDL);
+        this.boiCanh = boiCanh;
+    }
 
     @Override public void onConfigure(SQLiteDatabase coSoDuLieu) {
         super.onConfigure(coSoDuLieu);
         coSoDuLieu.setForeignKeyConstraintsEnabled(true);
     }
 
+    @Override public void onOpen(SQLiteDatabase coSoDuLieu) {
+        super.onOpen(coSoDuLieu);
+        if (!coSoDuLieu.isReadOnly()) {
+            DemoDataSeeder.khoiTaoDuLieuDemoNeuChuaCo(boiCanh, coSoDuLieu);
+        }
+    }
+
     @Override public void onCreate(SQLiteDatabase coSoDuLieu) {
         coSoDuLieu.execSQL("CREATE TABLE " + BANG_TAI_KHOAN + " (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL, mat_khau TEXT NOT NULL, vai_tro TEXT NOT NULL, trang_thai INTEGER NOT NULL DEFAULT 1, ho_ten TEXT NOT NULL DEFAULT '', ma_so TEXT NOT NULL DEFAULT '')");
         taoCacBangDuLieu(coSoDuLieu);
         taoQuanTriVienMacDinh(coSoDuLieu);
+        DemoDataSeeder.khoiTaoDuLieuDemoNeuChuaCo(boiCanh, coSoDuLieu);
     }
 
     @Override public void onUpgrade(SQLiteDatabase coSoDuLieu, int phienBanCu, int phienBanMoi) {
@@ -103,6 +120,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             ContentValues v = new ContentValues();
             v.put("email", "admin@gmail.com"); v.put("mat_khau", "admin123");
             v.put("vai_tro", "ADMIN"); v.put("trang_thai", 1); v.put("ho_ten", "Quản trị viên");
+            v.put("ma_so", "ADMIN001");
             coSoDuLieu.insert(BANG_TAI_KHOAN, null, v);
         }
     }
@@ -435,7 +453,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         SQLiteDatabase coSoDuLieu = getWritableDatabase();
         if (!laTaiKhoanHoatDong(coSoDuLieu, maGiaoVien, "TEACHER")) return false;
         if (!yeuCauNopLai && (Double.isNaN(diem) || Double.isInfinite(diem) || diem < 0 || diem > 10)) return false;
-        Cursor c = coSoDuLieu.rawQuery("SELECT s.id FROM " + BANG_BAI_NOP + " s JOIN " + BANG_BAI_TAP + " a ON a.id=s.bai_tap_id AND a.trang_thai='ACTIVE' JOIN " + BANG_LOP_HOC_PHAN + " l ON l.id=a.lop_id AND l.trang_thai='ACTIVE' WHERE s.id=? AND l.giao_vien_id=?", new String[]{String.valueOf(maBaiNop), String.valueOf(maGiaoVien)});
+        Cursor c = coSoDuLieu.rawQuery("SELECT s.id FROM " + BANG_BAI_NOP + " s JOIN " + BANG_BAI_TAP + " a ON a.id=s.bai_tap_id AND a.trang_thai='ACTIVE' AND a.loai_bai='TU_LUAN' JOIN " + BANG_LOP_HOC_PHAN + " l ON l.id=a.lop_id AND l.trang_thai='ACTIVE' WHERE s.id=? AND l.giao_vien_id=?", new String[]{String.valueOf(maBaiNop), String.valueOf(maGiaoVien)});
         boolean allowed = c.moveToFirst(); c.close(); if (!allowed) return false;
         ContentValues v = new ContentValues(); v.put("trang_thai", yeuCauNopLai ? "RESUBMIT" : "GRADED"); v.put("nhan_xet", nhanXet);
         if (yeuCauNopLai) v.putNull("diem"); else v.put("diem", diem);
@@ -481,6 +499,160 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public Cursor layDanhSachTaiKhoan() { return getReadableDatabase().rawQuery("SELECT id,email,vai_tro,trang_thai,ho_ten,ma_so FROM " + BANG_TAI_KHOAN + " ORDER BY vai_tro,ho_ten,email", null); }
     public Cursor layGiaoVienHoatDong() { return getReadableDatabase().rawQuery("SELECT id,ho_ten,email FROM " + BANG_TAI_KHOAN + " WHERE vai_tro='TEACHER' AND trang_thai=1 ORDER BY ho_ten,email", null); }
     public Cursor laySinhVienHoatDong() { return getReadableDatabase().rawQuery("SELECT id,ho_ten,email,ma_so FROM " + BANG_TAI_KHOAN + " WHERE vai_tro='STUDENT' AND trang_thai=1 ORDER BY ho_ten,email", null); }
+
+    /** Gói dữ liệu bảng điểm của một bài tập trắc nghiệm để xuất Excel. */
+    public static final class DuLieuXuatBaiTracNghiem {
+        public final String maLop, tenHocPhan, tieuDeBai;
+        public final int soLuotToiDa;
+        public final ArrayList<XuatExcelDiem.DongDiemBai> danhSach;
+
+        public DuLieuXuatBaiTracNghiem(String maLop, String tenHocPhan, String tieuDeBai,
+                                       int soLuotToiDa, ArrayList<XuatExcelDiem.DongDiemBai> danhSach) {
+            this.maLop = maLop;
+            this.tenHocPhan = tenHocPhan;
+            this.tieuDeBai = tieuDeBai;
+            this.soLuotToiDa = soLuotToiDa;
+            this.danhSach = danhSach;
+        }
+    }
+
+    /** Gói dữ liệu tổng hợp điểm các bài trắc nghiệm trong một lớp/môn học để xuất Excel. */
+    public static final class DuLieuXuatMonTracNghiem {
+        public final String maLop, tenHocPhan;
+        public final ArrayList<String> tenCacBai;
+        public final ArrayList<XuatExcelDiem.DongDiemMon> danhSach;
+
+        public DuLieuXuatMonTracNghiem(String maLop, String tenHocPhan, ArrayList<String> tenCacBai,
+                                       ArrayList<XuatExcelDiem.DongDiemMon> danhSach) {
+            this.maLop = maLop;
+            this.tenHocPhan = tenHocPhan;
+            this.tenCacBai = tenCacBai;
+            this.danhSach = danhSach;
+        }
+    }
+
+    public DuLieuXuatBaiTracNghiem layDuLieuXuatDiemBaiTracNghiem(int maGiaoVien, int maBaiTap, boolean chiSinhVienDaLam) {
+        SQLiteDatabase db = getReadableDatabase();
+        if (!laTaiKhoanHoatDong(db, maGiaoVien, "TEACHER")) return null;
+        Cursor b = db.rawQuery(
+                "SELECT b.lop_id, l.ma_lop, l.ten_hoc_phan, b.tieu_de, b.so_lan_lam " +
+                        "FROM " + BANG_BAI_TAP + " b " +
+                        "JOIN " + BANG_LOP_HOC_PHAN + " l ON l.id=b.lop_id " +
+                        "WHERE b.id=? AND l.giao_vien_id=? AND l.trang_thai='ACTIVE' AND b.trang_thai='ACTIVE' AND b.loai_bai='TRAC_NGHIEM'",
+                new String[]{String.valueOf(maBaiTap), String.valueOf(maGiaoVien)});
+        if (!b.moveToFirst()) {
+            b.close();
+            return null;
+        }
+        int maLop = b.getInt(0);
+        String maLopStr = b.getString(1);
+        String tenHocPhan = b.getString(2);
+        String tieuDeBai = b.getString(3);
+        int soLuotToiDa = Math.max(1, b.getInt(4));
+        b.close();
+
+        SimpleDateFormat dinhDangGio = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
+        ArrayList<XuatExcelDiem.DongDiemBai> danhSach = new ArrayList<>();
+        Cursor c = db.rawQuery(
+                "SELECT a.ma_so, a.ho_ten, a.email, s.id, s.trang_thai, s.diem, s.nop_luc, " +
+                        "(SELECT COUNT(*) FROM " + BANG_LAN_LAM_TRAC_NGHIEM + " h WHERE h.bai_tap_id=? AND h.sinh_vien_id=m.sinh_vien_id), " +
+                        "(SELECT MAX(h.diem) FROM " + BANG_LAN_LAM_TRAC_NGHIEM + " h WHERE h.bai_tap_id=? AND h.sinh_vien_id=m.sinh_vien_id) " +
+                        "FROM " + BANG_THANH_VIEN_LOP + " m " +
+                        "JOIN " + BANG_TAI_KHOAN + " a ON a.id=m.sinh_vien_id " +
+                        "LEFT JOIN " + BANG_BAI_NOP + " s ON s.sinh_vien_id=m.sinh_vien_id AND s.bai_tap_id=? " +
+                        "WHERE m.lop_id=? ORDER BY a.ho_ten, a.email",
+                new String[]{String.valueOf(maBaiTap), String.valueOf(maBaiTap), String.valueOf(maBaiTap), String.valueOf(maLop)});
+        while (c.moveToNext()) {
+            boolean daNop = !c.isNull(3);
+            if (chiSinhVienDaLam && !daNop) continue;
+            String maSo = c.isNull(0) ? "" : c.getString(0);
+            String hoTen = c.isNull(1) ? "" : c.getString(1);
+            String email = c.isNull(2) ? "" : c.getString(2);
+            if (hoTen.trim().isEmpty()) hoTen = email;
+            String trangThaiRaw = c.isNull(4) ? null : c.getString(4);
+            String trangThai = !daNop ? "Chưa làm"
+                    : ("LATE".equals(trangThaiRaw) ? "Nộp trễ" : "Đã hoàn thành");
+            Double diemHienTai = c.isNull(5) ? null : Double.valueOf(c.getDouble(5));
+            String thoiGianNop = (!daNop || c.isNull(6)) ? "" : dinhDangGio.format(new Date(c.getLong(6)));
+            int soLuotDaLam = c.isNull(7) ? 0 : c.getInt(7);
+            if (daNop && soLuotDaLam == 0) soLuotDaLam = 1;
+            Double diemCaoNhat = c.isNull(8) ? diemHienTai : Double.valueOf(c.getDouble(8));
+            danhSach.add(new XuatExcelDiem.DongDiemBai(
+                    maSo, hoTen, email, trangThai, soLuotDaLam, soLuotToiDa, diemHienTai, diemCaoNhat, thoiGianNop));
+        }
+        c.close();
+        return new DuLieuXuatBaiTracNghiem(maLopStr, tenHocPhan, tieuDeBai, soLuotToiDa, danhSach);
+    }
+
+    public DuLieuXuatMonTracNghiem layDuLieuXuatDiemMonTracNghiem(int maGiaoVien, int maLop, boolean chiSinhVienDaLam) {
+        SQLiteDatabase db = getReadableDatabase();
+        if (!giaoVienPhuTrachLop(db, maGiaoVien, maLop)) return null;
+        Cursor lop = db.rawQuery(
+                "SELECT ma_lop, ten_hoc_phan FROM " + BANG_LOP_HOC_PHAN + " WHERE id=? AND giao_vien_id=? AND trang_thai='ACTIVE'",
+                new String[]{String.valueOf(maLop), String.valueOf(maGiaoVien)});
+        if (!lop.moveToFirst()) {
+            lop.close();
+            return null;
+        }
+        String maLopStr = lop.getString(0);
+        String tenHocPhan = lop.getString(1);
+        lop.close();
+
+        ArrayList<Integer> idCacBai = new ArrayList<>();
+        ArrayList<String> tenCacBai = new ArrayList<>();
+        Cursor bai = db.rawQuery(
+                "SELECT id, tieu_de FROM " + BANG_BAI_TAP + " WHERE lop_id=? AND trang_thai='ACTIVE' AND loai_bai='TRAC_NGHIEM' ORDER BY tao_luc, id",
+                new String[]{String.valueOf(maLop)});
+        while (bai.moveToNext()) {
+            idCacBai.add(bai.getInt(0));
+            tenCacBai.add(bai.getString(1));
+        }
+        bai.close();
+
+        Map<String, Double> bangDiem = new HashMap<>();
+        Cursor nop = db.rawQuery(
+                "SELECT s.sinh_vien_id, s.bai_tap_id, s.diem " +
+                        "FROM " + BANG_BAI_NOP + " s " +
+                        "JOIN " + BANG_BAI_TAP + " b ON b.id=s.bai_tap_id " +
+                        "WHERE b.lop_id=? AND b.trang_thai='ACTIVE' AND b.loai_bai='TRAC_NGHIEM' AND s.diem IS NOT NULL",
+                new String[]{String.valueOf(maLop)});
+        while (nop.moveToNext()) {
+            bangDiem.put(nop.getInt(0) + ":" + nop.getInt(1), nop.getDouble(2));
+        }
+        nop.close();
+
+        ArrayList<XuatExcelDiem.DongDiemMon> danhSach = new ArrayList<>();
+        Cursor sv = db.rawQuery(
+                "SELECT a.id, a.ma_so, a.ho_ten, a.email " +
+                        "FROM " + BANG_THANH_VIEN_LOP + " m " +
+                        "JOIN " + BANG_TAI_KHOAN + " a ON a.id=m.sinh_vien_id " +
+                        "WHERE m.lop_id=? ORDER BY a.ho_ten, a.email",
+                new String[]{String.valueOf(maLop)});
+        while (sv.moveToNext()) {
+            int svId = sv.getInt(0);
+            String maSo = sv.isNull(1) ? "" : sv.getString(1);
+            String hoTen = sv.isNull(2) ? "" : sv.getString(2);
+            String email = sv.isNull(3) ? "" : sv.getString(3);
+            if (hoTen.trim().isEmpty()) hoTen = email;
+
+            ArrayList<Double> diemTheoBai = new ArrayList<>();
+            int soBaiDaLam = 0;
+            double tong = 0.0;
+            for (Integer baiId : idCacBai) {
+                Double diem = bangDiem.get(svId + ":" + baiId);
+                diemTheoBai.add(diem);
+                if (diem != null) {
+                    soBaiDaLam++;
+                    tong += diem;
+                }
+            }
+            if (chiSinhVienDaLam && soBaiDaLam == 0) continue;
+            Double diemTb = soBaiDaLam > 0 ? Double.valueOf(Math.round((tong / soBaiDaLam) * 100.0) / 100.0) : null;
+            danhSach.add(new XuatExcelDiem.DongDiemMon(maSo, hoTen, email, diemTheoBai, soBaiDaLam, diemTb));
+        }
+        sv.close();
+        return new DuLieuXuatMonTracNghiem(maLopStr, tenHocPhan, tenCacBai, danhSach);
+    }
 
     private boolean laQuanTriVien(int id) { return laQuanTriVien(getReadableDatabase(), id); }
     private boolean laQuanTriVien(SQLiteDatabase coSoDuLieu, int id) { return laTaiKhoanHoatDong(coSoDuLieu, id, "ADMIN"); }

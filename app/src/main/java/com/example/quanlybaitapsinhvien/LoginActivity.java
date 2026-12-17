@@ -60,4 +60,10 @@ public class LoginActivity extends AppCompatActivity {
         startActivity(intent);
         finish();
     }
+
+    @Override
+    protected void onDestroy() {
+        if (coSoDuLieu != null) coSoDuLieu.close();
+        super.onDestroy();
+    }
 }

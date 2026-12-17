@@ -51,14 +51,14 @@ public class QuenMatKhauActivity extends AppCompatActivity {
         nutGuiMa.setEnabled(false); dangGui.setVisibility(View.VISIBLE);
         guiEmail.guiMa(email, ma, new GmailSender.Callback() {
             @Override public void thanhCong() {
-                if (isDestroyed()) return;
+                if (isDestroyed() || isFinishing()) return;
                 nutGuiMa.setEnabled(true); dangGui.setVisibility(View.GONE);
                 Toast.makeText(QuenMatKhauActivity.this, "Đã gửi mã đến email của bạn.", Toast.LENGTH_LONG).show();
                 oMa.requestFocus();
             }
             @Override public void thatBai() {
+                if (isDestroyed() || isFinishing()) return;
                 coSoDuLieu.xoaMaKhoiPhuc(email, ma);
-                if (isDestroyed()) return;
                 nutGuiMa.setEnabled(true); dangGui.setVisibility(View.GONE);
                 Toast.makeText(QuenMatKhauActivity.this, "Không gửi được email. Kiểm tra kết nối và cấu hình hộp thư.", Toast.LENGTH_LONG).show();
             }

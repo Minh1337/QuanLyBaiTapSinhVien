@@ -29,10 +29,16 @@
 
 Ứng dụng chỉ có chức năng đăng nhập, không có đăng ký công khai hoặc chọn vai trò demo. Sau khi đăng nhập, ứng dụng mở khu vực tương ứng với vai trò `ADMIN`, `TEACHER` hoặc `STUDENT`. Quản trị viên tạo tài khoản giáo viên và sinh viên từ màn hình quản lý tài khoản.
 
-Khi khởi tạo cơ sở dữ liệu mới, ứng dụng tạo sẵn tài khoản quản trị viên để chạy thử:
+Khi khởi tạo cơ sở dữ liệu mới, ứng dụng tự động nạp sẵn các tài khoản và dữ liệu mẫu (kèm tệp đính kèm thật & bài trắc nghiệm) để chạy thử:
 
-- Email: `admin@gmail.com`
-- Mật khẩu: `admin123`
+| Vai trò | Email | Mật khẩu | Họ và tên | Mã số |
+|---|---|---|---|---|
+| **ADMIN** | `admin@gmail.com` | `admin123` | Quản trị viên | `ADMIN001` |
+| **TEACHER** | `gv.nguyen@gmail.com` | `123456` | TS. Nguyễn Văn An | `GV001` |
+| **TEACHER** | `gv.tran@gmail.com` | `123456` | ThS. Trần Thị Bích | `GV002` |
+| **STUDENT** | `sv.le@gmail.com` | `123456` | Lê Minh Cường | `SV001` |
+| **STUDENT** | `sv.pham@gmail.com` | `123456` | Phạm Quốc Dung | `SV002` |
+| **STUDENT** | `sv.hoang@gmail.com` | `123456` | Hoàng Anh Tuấn | `SV003` |
 
 Đây là thông tin dành cho bản demo học tập. Hãy đổi hoặc thay tài khoản trước khi dùng dữ liệu thật.
 
@@ -42,7 +48,7 @@ Khi khởi tạo cơ sở dữ liệu mới, ứng dụng tạo sẵn tài kho�
 - SQLite cục bộ thông qua `SQLiteOpenHelper`.
 - Gradle Wrapper; thư viện Android được khai báo trong Version Catalog.
 - Mã gói: `com.example.quanlybaitapsinhvien`.
-- Phiên bản ứng dụng: 1.1 (`versionCode` 2); phiên bản SQLite: 7.
+- Phiên bản ứng dụng: 1.4 (`versionCode` 5); phiên bản SQLite: 6.
 - Android tối thiểu: API 24.
 
 ## Mở và chạy ứng dụng

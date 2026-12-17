@@ -12,7 +12,13 @@ public class WelcomeActivity extends AppCompatActivity {
         super.onCreate(state);
         SessionManager phien = new SessionManager(this);
         if (phien.daDangNhap()) {
-            TaiKhoan taiKhoan = new DatabaseHelper(this).layTaiKhoanTheoId(phien.layUserId());
+            DatabaseHelper coSoDuLieu = new DatabaseHelper(this);
+            TaiKhoan taiKhoan;
+            try {
+                taiKhoan = coSoDuLieu.layTaiKhoanTheoId(phien.layUserId());
+            } finally {
+                coSoDuLieu.close();
+            }
             if (taiKhoan != null && taiKhoan.getTrangThai() == 1) {
                 moTrangChu();
                 return;

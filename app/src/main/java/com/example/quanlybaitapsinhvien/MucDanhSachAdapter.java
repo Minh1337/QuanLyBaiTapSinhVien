@@ -23,13 +23,15 @@ public class MucDanhSachAdapter extends ArrayAdapter<MucDanhSach> {
         }
 
         MucDanhSach muc = getItem(viTri);
+        if (muc == null) return hang;
         TextView tieuDe = hang.findViewById(R.id.tvTenMuc);
         TextView moTa = hang.findViewById(R.id.tvMoTaMuc);
         TextView trangThai = hang.findViewById(R.id.tvTrangThaiMuc);
+        String chuTrangThai = muc.getTrangThai() == null ? "" : muc.getTrangThai();
         tieuDe.setText(muc.getTieuDe());
         moTa.setText(muc.getMoTa());
-        trangThai.setText(muc.getTrangThai());
-        trangThai.setVisibility(muc.getTrangThai().isEmpty() ? View.GONE : View.VISIBLE);
+        trangThai.setText(chuTrangThai);
+        trangThai.setVisibility(chuTrangThai.isEmpty() ? View.GONE : View.VISIBLE);
         return hang;
     }
 }

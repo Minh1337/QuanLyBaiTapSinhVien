@@ -38,13 +38,18 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.FileProvider;
 
-import java.text.SimpleDateFormat;
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
@@ -56,6 +61,8 @@ public class HomeActivity extends AppCompatActivity {
     private SessionManager quanLyPhien;
     private DatabaseHelper coSoDuLieu;
     private ActivityResultLauncher<Intent> boChonTep, boChonTepBaiTap, boChonCsvCauHoi;
+    private ActivityResultLauncher<String> boLuuFileExcel;
+    private String duongDanExcelTam = "";
     private String vaiTro = "", email = "", uriTep = "", tenTep = "", cauTraLoiNhap = "";
     private String uriTepBaiTapNhap = "", tenTepBaiTapNhap = "";
     private int maTaiKhoan, maLopHienTai = -1, maBaiTapHienTai = -1;
@@ -127,8 +134,49 @@ public class HomeActivity extends AppCompatActivity {
                 }
             }
         });
+        boLuuFileExcel = registerForActivityResult(new ActivityResultContracts.CreateDocument(XuatExcelDiem.MIME_XLSX), uri -> {
+            File tepTam = duongDanExcelTam.isEmpty() ? null : new File(duongDanExcelTam);
+            if (uri != null && tepTam != null && tepTam.exists()) {
+                try (InputStream in = new java.io.FileInputStream(tepTam);
+                     OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out == null) throw new IOException("Không mở được nơi lưu tệp.");
+                    byte[] boDem = new byte[8192];
+                    int docDuoc;
+                    while ((docDuoc = in.read(boDem)) > 0) out.write(boDem, 0, docDuoc);
+                    out.flush();
+                    hienThongBao("Đã lưu file Excel: " + layTenTep(uri));
+                } catch (Exception e) {
+                    hienThongBao("Không lưu được file Excel: " + (e.getMessage() == null ? "Lỗi ghi tệp" : e.getMessage()));
+                }
+            }
+            if (tepTam != null && tepTam.exists()) tepTam.delete();
+            duongDanExcelTam = "";
+        });
         setContentView(R.layout.activity_home);
+        if (state != null) {
+            manHinh = state.getString("man_hinh", "");
+            maLopHienTai = state.getInt("ma_lop", -1);
+            maBaiTapHienTai = state.getInt("ma_bai_tap", -1);
+            maBaiNopHienTai = state.getInt("ma_bai_nop", -1);
+            hienLopLuuTru = state.getBoolean("hien_lop_luu_tru", false);
+            duongDanExcelTam = state.getString("duong_dan_excel_tam", "");
+        }
         khoiTaoNutTroLy();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle outState) {
+        outState.putString("man_hinh", manHinh);
+        outState.putInt("ma_lop", maLopHienTai);
+        outState.putInt("ma_bai_tap", maBaiTapHienTai);
+        outState.putInt("ma_bai_nop", maBaiNopHienTai);
+        outState.putBoolean("hien_lop_luu_tru", hienLopLuuTru);
+        outState.putString("duong_dan_excel_tam", duongDanExcelTam);
+        super.onSaveInstanceState(outState);
+    }
+
+    @Override protected void onDestroy() {
+        if (coSoDuLieu != null) coSoDuLieu.close();
+        super.onDestroy();
     }
 
     private void khoiTaoNutTroLy() {
@@ -221,6 +269,7 @@ public class HomeActivity extends AppCompatActivity {
         hangLoc.setVisibility(View.GONE); danhSach.clear();
         danhSachAdapter = new MucDanhSachAdapter(this, danhSach); oDanhSach.setAdapter(danhSachAdapter);
         oDanhSach.setOnItemClickListener((khungCha, row, position, id) -> {
+            if (position < 0 || position >= danhSach.size()) return;
             Runnable action = danhSach.get(position).getHanhDong();
             if (action != null) action.run();
         });
@@ -321,7 +370,7 @@ public class HomeActivity extends AppCompatActivity {
         while(c.moveToNext()) { n++; int id=c.getInt(0); String code=c.getString(1), subject=c.getString(2); int students=c.getInt(3), assignments=c.getInt(4);
             themMucDanhSach(subject + " · " + code, students + " sinh viên", assignments + " bài tập đã giao", () -> moChiTiet("giao-vien-chi-tiet-lop", id, -1, -1)); }
         c.close(); if(n==0) themDanhSachRong("Chưa có lớp được phân công. Quản trị viên sẽ cấp lớp cho tài khoản này.");
-        themNutDieuHuong("Tổng quan", () -> moManHinh("giao-vien-tong-quan")); themNutDieuHuong("Lớp của tôi", () -> moManHinh("giao-vien-lop")); themNutDieuHuong("Tiến độ", () -> moManHinh("giao-vien-lop"));
+        themNutDieuHuong("Tổng quan", () -> moManHinh("giao-vien-tong-quan")); themNutDieuHuong("Lớp của tôi", () -> moManHinh("giao-vien-lop"));
     }
 
     private void hienThiLopGiangDay() {
@@ -343,6 +392,7 @@ public class HomeActivity extends AppCompatActivity {
         while(c.moveToNext()){n++;int id=c.getInt(0);String datTieuDe=c.getString(1);long due=c.getLong(2);int total=c.getInt(4),submitted=c.getInt(5);String loai=c.getString(6);
             themMucDanhSach(datTieuDe,submitted+" / "+total+" đã nộp","TRAC_NGHIEM".equals(loai)?"Trắc nghiệm · "+c.getInt(7)+" lượt tối đa · Hạn "+dinhDangNgay(due):"Hạn "+dinhDangNgay(due),()->moChiTiet("giao-vien-theo-doi-bai",maLopHienTai,id,-1));}
         c.close(); if(n==0)themDanhSachRong("Lớp chưa có bài tập. Dùng “Giao bài tập” để tạo bài đầu tiên.");
+        themNutCuoiManHinh("Xuất Excel điểm trắc nghiệm lớp", () -> hienHopThoaiXuatExcelMonHoc(maLopHienTai));
         themNutDieuHuong("Tổng quan",()->moManHinh("giao-vien-tong-quan"));themNutDieuHuong("Lớp của tôi",()->moManHinh("giao-vien-lop"));
     }
 
@@ -351,7 +401,7 @@ public class HomeActivity extends AppCompatActivity {
         if(!a.moveToFirst()){a.close();quayLai();return;}
         String titleText=a.getString(0),instructions=a.getString(1);long due=a.getLong(2);int maLop=a.getInt(3);String classCode=a.getString(4),tepUri=a.getString(5),tepTen=a.getString(6),loaiBai=a.getString(7);int soLanToiDa=a.getInt(8);a.close();
         datTieuDe("Theo dõi bài tập","LỚP · "+classCode,titleText,"Hạn nộp: "+dinhDangNgay(due)+"\n"+instructions,"Tiến độ sinh viên");
-        if(!tepUri.isEmpty())themMucDanhSach("Tệp đính kèm: "+tepTen,"Chạm để mở tệp bài tập","",()->moTep(tepUri));
+        if(tepUri!=null&&!tepUri.isEmpty())themMucDanhSach("Tệp đính kèm: "+(tepTen==null?"Tệp":tepTen),"Chạm để mở tệp bài tập","",()->moTep(tepUri));
         if("TRAC_NGHIEM".equals(loaiBai)){
             int soCau=coSoDuLieu.demCauHoiTracNghiem(maTaiKhoan,maBaiTapHienTai);
             themMucDanhSach("Bài trắc nghiệm",soCau+" câu hỏi","Tối đa "+soLanToiDa+" lượt làm · Chạm để xem câu hỏi và đáp án",()->xemTruocCauHoiCsv(maBaiTapHienTai));
@@ -366,7 +416,10 @@ public class HomeActivity extends AppCompatActivity {
             else {String detail=tenTrangThai(state)+(c.isNull(6)?"":" · "+c.getDouble(6)+" điểm")+" · "+dinhDangNgayGio(c.getLong(5));if("TRAC_NGHIEM".equals(loaiBai))detail+=" · "+c.getInt(7)+"/"+soLanToiDa+" lượt";themMucDanhSach(sub,detail,"Mở bài nộp",()->moChiTiet("giao-vien-chi-tiet-bai-nop",maLopHienTai,maBaiTapHienTai,maBaiNop));}
         }
         c.close();themMucDanhSach("Tiến độ chung",n==0?"Chưa có sinh viên":submitted+" / "+n+" sinh viên đã nộp",n==0?"":(int)(100L*submitted/n)+"% hoàn thành",null);
-        themNutDieuHuong("Tổng quan",()->moManHinh("giao-vien-tong-quan"));themNutDieuHuong("Lớp của tôi",()->moChiTiet("giao-vien-chi-tiet-lop",maLop,-1,-1));
+        if ("TRAC_NGHIEM".equals(loaiBai)) {
+            themNutCuoiManHinh("Xuất bảng điểm Excel (.xlsx)", () -> hienHopThoaiXuatExcelBaiTracNghiem(maBaiTapHienTai));
+        }
+        themNutDieuHuong("Tổng quan",()->moManHinh("giao-vien-tong-quan"));themNutDieuHuong("Lớp của tôi",()->moManHinh("giao-vien-lop"));
     }
 
     private void hienThiBaiNop() {
@@ -374,18 +427,21 @@ public class HomeActivity extends AppCompatActivity {
         if(!c.moveToFirst()){c.close();quayLai();return;}
         String answer=c.getString(0),uri=c.getString(1),filename=c.getString(2);long submittedAt=c.getLong(3);String status=c.getString(4);boolean hasGrade=!c.isNull(5);double grade=hasGrade?c.getDouble(5):0;String feedback=c.getString(6);String laSinhVien=tenHienThi(c.getString(7),c.getString(8)),assignmentTitle=c.getString(9),loaiBai=c.getString(10);c.close();
         datTieuDe("Bài nộp của sinh viên","CHẤM VÀ PHẢN HỒI",laSinhVien,assignmentTitle+"\nNộp lúc "+dinhDangNgayGio(submittedAt)+" · "+tenTrangThai(status),"Nội dung bài nộp");
-        themMucDanhSach("Phần trả lời",answer.isEmpty()?"Sinh viên không gửi nội dung văn bản.":answer,"",null);
-        if("TRAC_NGHIEM".equals(loaiBai))hienThiDapAnTracNghiemCuaSinhVien(maBaiNopHienTai);
-        if(!filename.isEmpty())themMucDanhSach("Tệp đính kèm",filename,"Chạm để mở",()->moTep(uri));
+        boolean laTracNghiem = "TRAC_NGHIEM".equals(loaiBai);
+        if (!laTracNghiem) themMucDanhSach("Phần trả lời",answer.isEmpty()?"Sinh viên không gửi nội dung văn bản.":answer,"",null);
+        if (laTracNghiem) hienThiDapAnTracNghiemCuaSinhVien(maBaiNopHienTai);
+        if(filename!=null&&!filename.isEmpty())themMucDanhSach("Tệp đính kèm",filename,"Chạm để mở",()->moTep(uri));
         if(hasGrade)themMucDanhSach("Kết quả",grade+" điểm",feedback,null);else if(!feedback.isEmpty())themMucDanhSach("Phản hồi",feedback,"Yêu cầu nộp lại",null);
-        themNutThaoTac(hangNut,"Chấm / phản hồi",()->hienThiHopThoaiChamBai(layMaBaiNopHienTai(),hasGrade,grade,feedback));
+        if (!laTracNghiem) themNutThaoTac(hangNut,"Chấm / phản hồi",()->hienThiHopThoaiChamBai(layMaBaiNopHienTai(),hasGrade,grade,feedback));
         themNutDieuHuong("Tổng quan",()->moManHinh("giao-vien-tong-quan"));themNutDieuHuong("Quay lại bài",()->quayLai());
     }
 
     private void hienThiDapAnTracNghiemCuaSinhVien(int maBaiNop){
         Cursor c=coSoDuLieu.getReadableDatabase().rawQuery("SELECT q.thu_tu,q.noi_dung,q.dap_an_dung,d.dap_an_chon FROM dap_an_trac_nghiem d JOIN bai_nop n ON n.id=d.bai_nop_id JOIN bai_tap b ON b.id=n.bai_tap_id JOIN lop_hoc_phan l ON l.id=b.lop_id JOIN cau_hoi_trac_nghiem q ON q.id=d.cau_hoi_id WHERE n.id=? AND l.giao_vien_id=? AND b.loai_bai='TRAC_NGHIEM' ORDER BY q.thu_tu",new String[]{String.valueOf(maBaiNop),String.valueOf(maTaiKhoan)});
         while(c.moveToNext()){
-            String daChon="ABCD".substring(c.getInt(3),c.getInt(3)+1),dapAnDung="ABCD".substring(c.getInt(2),c.getInt(2)+1);
+            int chon = c.getInt(3), dung = c.getInt(2);
+            String daChon = (chon >= 0 && chon < 4) ? "ABCD".substring(chon, chon + 1) : "?";
+            String dapAnDung = (dung >= 0 && dung < 4) ? "ABCD".substring(dung, dung + 1) : "?";
             themMucDanhSach("Câu "+c.getInt(0)+" · "+c.getString(1),"Sinh viên chọn "+daChon+" · Đáp án đúng "+dapAnDung,daChon.equals(dapAnDung)?"Đúng":"Chưa đúng",null);
         }
         c.close();
@@ -395,11 +451,11 @@ public class HomeActivity extends AppCompatActivity {
 
     private void hienThiTongQuanSinhVien() {
         datTieuDe("Việc học của tôi","SINH VIÊN","Bài tập cần hoàn thành","Bài giáo viên giao và việc cá nhân được tách riêng để bạn dễ theo dõi.","Sắp đến hạn");
-        Cursor c=coSoDuLieu.getReadableDatabase().rawQuery("SELECT b.id,b.tieu_de,b.han_nop,l.ma_lop,s.trang_thai FROM bai_tap b JOIN lop_hoc_phan l ON l.id=b.lop_id JOIN thanh_vien_lop m ON m.lop_id=l.id LEFT JOIN bai_nop s ON s.bai_tap_id=b.id AND s.sinh_vien_id=m.sinh_vien_id WHERE m.sinh_vien_id=? AND l.trang_thai='ACTIVE' AND b.trang_thai='ACTIVE' ORDER BY b.han_nop LIMIT 6",new String[]{String.valueOf(maTaiKhoan)});
+        Cursor c=coSoDuLieu.getReadableDatabase().rawQuery("SELECT b.id,b.tieu_de,b.han_nop,l.ma_lop,s.trang_thai FROM bai_tap b JOIN lop_hoc_phan l ON l.id=b.lop_id JOIN thanh_vien_lop m ON m.lop_id=l.id LEFT JOIN bai_nop s ON s.bai_tap_id=b.id AND s.sinh_vien_id=m.sinh_vien_id WHERE m.sinh_vien_id=? AND l.trang_thai='ACTIVE' AND b.trang_thai='ACTIVE' ORDER BY CASE WHEN s.id IS NULL OR s.trang_thai='RESUBMIT' THEN 0 ELSE 1 END, b.han_nop LIMIT 6",new String[]{String.valueOf(maTaiKhoan)});
         int n=0;while(c.moveToNext()){n++;int id=c.getInt(0);String t=c.getString(1),classCode=c.getString(3),state=c.getString(4);long due=c.getLong(2);
             themMucDanhSach("Giáo viên giao · "+t,"Lớp "+classCode+" · Hạn "+dinhDangNgay(due),state==null?"Chưa nộp":tenTrangThai(state),()->moChiTiet("sinh-vien-chi-tiet-bai-tap",-1,id,-1));}
         c.close();if(n==0)themDanhSachRong("Chưa có bài tập được giao trong các lớp của bạn.");
-        Cursor p=coSoDuLieu.getReadableDatabase().rawQuery("SELECT id,tieu_de,ten_mon,han_nop,trang_thai FROM bai_ca_nhan WHERE sinh_vien_id=? AND trang_thai='TODO' ORDER BY han_nop LIMIT 4",new String[]{String.valueOf(maTaiKhoan)});
+        Cursor p=coSoDuLieu.getReadableDatabase().rawQuery("SELECT id,tieu_de,ten_mon,han_nop,trang_thai FROM bai_ca_nhan WHERE sinh_vien_id=? AND trang_thai<>'DONE' ORDER BY han_nop LIMIT 4",new String[]{String.valueOf(maTaiKhoan)});
         while(p.moveToNext()){int id=p.getInt(0);themMucDanhSach("Cá nhân · "+p.getString(1),p.getString(2)+" · Hạn "+dinhDangNgay(p.getLong(3)),"Ưu tiên việc của bạn",()->hienThiBieuMauViecCaNhan(id));}p.close();
         themNutThaoTac(hangNut,"+ Việc cá nhân",()->hienThiBieuMauViecCaNhan(-1));themNutThaoTac(hangNut,"Xem lịch tuần",()->moManHinh("sinh-vien-lich-tuan"));
         themNutDieuHuong("Bài tập",()->moManHinh("sinh-vien-tong-quan"));themNutDieuHuong("Lớp học",()->moManHinh("sinh-vien-lop"));themNutDieuHuong("Cá nhân",()->moManHinh("sinh-vien-viec-ca-nhan"));themNutDieuHuong("Thống kê",()->moManHinh("sinh-vien-thong-ke"));
@@ -432,7 +488,7 @@ public class HomeActivity extends AppCompatActivity {
         themMucDanhSach("Hạn nộp",dinhDangNgayGio(due),due<System.currentTimeMillis()?"Đã quá hạn":"",null);
         themMucDanhSach("Yêu cầu",instructions,"",null);
         if(laTracNghiem){themMucDanhSach("Loại bài","Trắc nghiệm · "+coSoDuLieu.demCauHoiTracNghiem(maTaiKhoan,maBaiTapHienTai)+" câu","Mỗi câu có một đáp án đúng",null);themMucDanhSach("Lượt làm",soLuotDaLam+" / "+soLanToiDa,"Mỗi lượt đã nộp sẽ được khóa",null);}
-        else if(!tepBaiTapUri.isEmpty())themMucDanhSach("Tệp bài tập: "+tepBaiTapTen,"Chạm để mở tệp giáo viên đính kèm","",()->moTep(tepBaiTapUri));
+        else if(tepBaiTapUri!=null&&!tepBaiTapUri.isEmpty())themMucDanhSach("Tệp bài tập: "+(tepBaiTapTen==null?"Tệp":tepBaiTapTen),"Chạm để mở tệp giáo viên đính kèm","",()->moTep(tepBaiTapUri));
 
         themMucDanhSach("Tình trạng nộp",state==null?"Chưa nộp":tenTrangThai(state),"",null);
         themMucDanhSach("Chấm điểm",hasGrade?grade+" / 10":"Chưa có điểm",feedback==null?"":feedback,null);
@@ -509,8 +565,11 @@ public class HomeActivity extends AppCompatActivity {
     }
 
     private void napDanhSachViecCaNhan(String query,int filter,int sort) {
-        danhSach.clear();String state=filter==1?"TODO":filter==2?"DONE":"%";String order=sort==1?"CASE uu_tien WHEN 'Cao' THEN 0 WHEN 'Vừa' THEN 1 ELSE 2 END, han_nop":"han_nop";
-        Cursor c=coSoDuLieu.getReadableDatabase().rawQuery("SELECT id,ten_mon,tieu_de,ghi_chu,han_nop,uu_tien,trang_thai FROM bai_ca_nhan WHERE sinh_vien_id=? AND trang_thai LIKE ? AND (LOWER(tieu_de) LIKE ? OR LOWER(ten_mon) LIKE ?) ORDER BY "+order,new String[]{String.valueOf(maTaiKhoan),state,"%"+query.toLowerCase(Locale.ROOT)+"%","%"+query.toLowerCase(Locale.ROOT)+"%"});
+        danhSach.clear();
+        String dieuKienTrangThai = filter == 1 ? "AND trang_thai<>'DONE'" : filter == 2 ? "AND trang_thai='DONE'" : "";
+        String order=sort==1?"CASE uu_tien WHEN 'Cao' THEN 0 WHEN 'Vừa' THEN 1 ELSE 2 END, han_nop":"han_nop";
+        String tuKhoa = "%" + query.toLowerCase(Locale.ROOT) + "%";
+        Cursor c=coSoDuLieu.getReadableDatabase().rawQuery("SELECT id,ten_mon,tieu_de,ghi_chu,han_nop,uu_tien,trang_thai FROM bai_ca_nhan WHERE sinh_vien_id=? " + dieuKienTrangThai + " AND (LOWER(tieu_de) LIKE ? OR LOWER(ten_mon) LIKE ?) ORDER BY "+order,new String[]{String.valueOf(maTaiKhoan),tuKhoa,tuKhoa});
         int n=0;while(c.moveToNext()){n++;int id=c.getInt(0);String subject=c.getString(1),datTieuDe=c.getString(2),note=c.getString(3),priority=c.getString(5),status=c.getString(6);long due=c.getLong(4);
             themMucDanhSach("Cá nhân · "+datTieuDe,subject+" · Hạn "+dinhDangNgay(due),priority+" ưu tiên · "+("DONE".equals(status)?"Hoàn thành":"Chưa xong"),()->hienThiThaoTacViecCaNhan(id,datTieuDe,subject,note,due,priority,status));}
         c.close();if(n==0)themMucDanhSach("Không có việc phù hợp","Thử thay đổi từ khóa hoặc bộ lọc.","",null);danhSachAdapter.notifyDataSetChanged();
@@ -521,7 +580,7 @@ public class HomeActivity extends AppCompatActivity {
         long now=System.currentTimeMillis(),end=now+7L*24*60*60*1000;
         Cursor c=coSoDuLieu.getReadableDatabase().rawQuery("SELECT b.id,b.tieu_de,b.han_nop,l.ma_lop,s.trang_thai FROM bai_tap b JOIN lop_hoc_phan l ON l.id=b.lop_id JOIN thanh_vien_lop m ON m.lop_id=l.id LEFT JOIN bai_nop s ON s.bai_tap_id=b.id AND s.sinh_vien_id=m.sinh_vien_id WHERE m.sinh_vien_id=? AND l.trang_thai='ACTIVE' AND b.trang_thai='ACTIVE' AND b.han_nop BETWEEN ? AND ? ORDER BY b.han_nop",new String[]{String.valueOf(maTaiKhoan),String.valueOf(now),String.valueOf(end)});
         int n=0;while(c.moveToNext()){n++;int id=c.getInt(0);String datTieuDe=c.getString(1),code=c.getString(3),state=c.getString(4);themMucDanhSach("Giáo viên giao · "+datTieuDe,"Lớp "+code+" · "+dinhDangNgayGio(c.getLong(2)),state==null?"Chưa nộp":tenTrangThai(state),()->moChiTiet("sinh-vien-chi-tiet-bai-tap",-1,id,-1));}c.close();
-        Cursor p=coSoDuLieu.getReadableDatabase().rawQuery("SELECT id,tieu_de,ten_mon,han_nop,uu_tien FROM bai_ca_nhan WHERE sinh_vien_id=? AND trang_thai='TODO' AND han_nop BETWEEN ? AND ? ORDER BY han_nop",new String[]{String.valueOf(maTaiKhoan),String.valueOf(now),String.valueOf(end)});
+        Cursor p=coSoDuLieu.getReadableDatabase().rawQuery("SELECT id,tieu_de,ten_mon,han_nop,uu_tien FROM bai_ca_nhan WHERE sinh_vien_id=? AND trang_thai<>'DONE' AND han_nop BETWEEN ? AND ? ORDER BY han_nop",new String[]{String.valueOf(maTaiKhoan),String.valueOf(now),String.valueOf(end)});
         while(p.moveToNext()){n++;int id=p.getInt(0);String datTieuDe=p.getString(1),subject=p.getString(2),priority=p.getString(4);long due=p.getLong(3);themMucDanhSach("Cá nhân · "+datTieuDe,subject+" · "+dinhDangNgayGio(due),priority+" ưu tiên",()->hienThiBieuMauViecCaNhan(id));}p.close();if(n==0)themDanhSachRong("Tuần tới chưa có hạn nộp nào.");
         themNutDieuHuong("Bài tập",()->moManHinh("sinh-vien-tong-quan"));themNutDieuHuong("Lịch tuần",()->moManHinh("sinh-vien-lich-tuan"));themNutDieuHuong("Cá nhân",()->moManHinh("sinh-vien-viec-ca-nhan"));
     }
@@ -531,7 +590,7 @@ public class HomeActivity extends AppCompatActivity {
         SQLiteDatabase d=coSoDuLieu.getReadableDatabase();
         int assigned=demBanGhi(d,"SELECT COUNT(*) FROM bai_tap b JOIN lop_hoc_phan l ON l.id=b.lop_id AND l.trang_thai='ACTIVE' JOIN thanh_vien_lop m ON m.lop_id=b.lop_id WHERE m.sinh_vien_id="+maTaiKhoan+" AND b.trang_thai='ACTIVE'");
         int turnedIn=demBanGhi(d,"SELECT COUNT(*) FROM bai_nop s JOIN bai_tap b ON b.id=s.bai_tap_id AND b.trang_thai='ACTIVE' JOIN lop_hoc_phan l ON l.id=b.lop_id AND l.trang_thai='ACTIVE' JOIN thanh_vien_lop m ON m.lop_id=l.id AND m.sinh_vien_id=s.sinh_vien_id WHERE s.sinh_vien_id="+maTaiKhoan+" AND s.trang_thai<>'RESUBMIT'");
-        int personal=demBanGhi(d,"SELECT COUNT(*) FROM bai_ca_nhan WHERE sinh_vien_id="+maTaiKhoan+" AND trang_thai='TODO'");
+        int personal=demBanGhi(d,"SELECT COUNT(*) FROM bai_ca_nhan WHERE sinh_vien_id="+maTaiKhoan+" AND trang_thai<>'DONE'");
         int done=demBanGhi(d,"SELECT COUNT(*) FROM bai_ca_nhan WHERE sinh_vien_id="+maTaiKhoan+" AND trang_thai='DONE'");
         themMucDanhSach("Bài giáo viên giao",turnedIn+" / "+assigned+" bài đã nộp",assigned==0?"Chưa có bài":(int)(100L*turnedIn/assigned)+"% tiến độ",null);
         themMucDanhSach("Việc cá nhân",done+" hoàn thành",personal+" việc còn lại",null);
@@ -729,11 +788,22 @@ public class HomeActivity extends AppCompatActivity {
                     else if(editing){ok=coSoDuLieu.suaBaiTap(maTaiKhoan,maBaiTapHienTai,tieuDe.getText().toString(),yeuCau.getText().toString(),uriTepBaiTapNhap,tenTepBaiTapNhap,hanNop[0]);if(ok&&laTracNghiem)ok=coSoDuLieu.capNhatSoLanLamTracNghiem(maTaiKhoan,maBaiTapHienTai,soLanToiDa);}
                     else if(laTracNghiem)ok=coSoDuLieu.taoBaiTracNghiem(maTaiKhoan,maLopHienTai,tieuDe.getText().toString(),yeuCau.getText().toString(),hanNop[0],soLanToiDa,danhSachCauHoiCsvNhap);
                     else ok=coSoDuLieu.taoBaiTap(maTaiKhoan,maLopHienTai,tieuDe.getText().toString(),yeuCau.getText().toString(),uriTepBaiTapNhap,tenTepBaiTapNhap,hanNop[0]);
-                    String thongBao=editing?"Đã cập nhật bài tập.":"Đã giao bài tập.";
-                    if(ok&&laTracNghiem&&daChonCsvCauHoi)thongBao=editing?"Đã cập nhật bài trắc nghiệm với "+danhSachCauHoiCsvNhap.size()+" câu.":"Đã giao bài trắc nghiệm với "+danhSachCauHoiCsvNhap.size()+" câu.";
-                    if(!ok&&editing&&laTracNghiem&&daChonCsvCauHoi)thongBao="Không thể thay câu hỏi. Hãy kiểm tra bài đã có sinh viên nộp hay chưa.";
-                    if(ok&&!laTracNghiem&&!tenTepBaiTapNhap.isEmpty())thongBao+=" Đã đính kèm "+tenTepBaiTapNhap+".";
-                    hienThongBao(ok?thongBao:"Không thể lưu bài tập.");
+                    String thongBao;
+                    if (ok) {
+                        thongBao = editing ? "Đã cập nhật bài tập." : "Đã giao bài tập.";
+                        if (laTracNghiem && daChonCsvCauHoi) {
+                            thongBao = (editing ? "Đã cập nhật bài trắc nghiệm với " : "Đã giao bài trắc nghiệm với ")
+                                    + danhSachCauHoiCsvNhap.size() + " câu.";
+                        }
+                        if (!laTracNghiem && !tenTepBaiTapNhap.isEmpty()) {
+                            thongBao += " Đã đính kèm " + tenTepBaiTapNhap + ".";
+                        }
+                    } else if (editing && laTracNghiem && daChonCsvCauHoi) {
+                        thongBao = "Không thể thay câu hỏi. Hãy kiểm tra bài đã có sinh viên nộp hay chưa.";
+                    } else {
+                        thongBao = "Không thể lưu bài tập.";
+                    }
+                    hienThongBao(thongBao);
                     if(ok){hopThoai.dismiss();uriTepBaiTapNhap="";tenTepBaiTapNhap="";danhSachCauHoiCsvNhap.clear();daChonCsvCauHoi=false;hienThiManHinh();}
                 }));
         hopThoai.setOnDismissListener(v->{nhanTepBaiTapNhap=null;nhanTrangThaiCsv=null;});
@@ -786,7 +856,7 @@ public class HomeActivity extends AppCompatActivity {
         if(cauHoi.isEmpty()){hienThongBao("Chưa có câu hỏi để xem trước.");return;}
         ScrollView cuon=new ScrollView(this);LinearLayout noiDung=new LinearLayout(this);noiDung.setOrientation(LinearLayout.VERTICAL);noiDung.setPadding(doiDonViDp(20),doiDonViDp(8),doiDonViDp(20),doiDonViDp(8));cuon.addView(noiDung);
         for(CauHoiTracNghiem q:cauHoi){
-            String[] luaChon=q.layLuaChon();String dapAn="ABCD".substring(q.layDapAnDung(),q.layDapAnDung()+1);
+            String[] luaChon=q.layLuaChon();int idxDapAn=q.layDapAnDung();String dapAn=(idxDapAn>=0&&idxDapAn<4)?"ABCD".substring(idxDapAn,idxDapAn+1):"?";
             TextView dong=new TextView(this);dong.setText("Câu "+q.layThuTu()+". "+q.layNoiDung()+"\nA. "+luaChon[0]+"\nB. "+luaChon[1]+"\nC. "+luaChon[2]+"\nD. "+luaChon[3]+"\nĐáp án đúng: "+dapAn);
             dong.setTextColor(MAU_CHU);dong.setTextSize(14);dong.setPadding(doiDonViDp(12),doiDonViDp(10),doiDonViDp(12),doiDonViDp(10));dong.setBackgroundResource(R.drawable.bg_home_card);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=doiDonViDp(8);noiDung.addView(dong,lp);
@@ -876,8 +946,8 @@ public class HomeActivity extends AppCompatActivity {
             if(subject.getText().toString().trim().isEmpty()||datTieuDe.getText().toString().trim().isEmpty()){hienThongBao("Nhập tên môn và tên việc.");return;}
             String st=status.getSelectedItemPosition()==1?"DONE":"TODO";
             boolean ok=taskId<0
-                    ?coSoDuLieu.taoViecCaNhan(maTaiKhoan,subject.getText().toString(),datTieuDe.getText().toString(),note.getText().toString(),dueAt[0],priority.getSelectedItem().toString())!=-1
-                    :coSoDuLieu.suaViecCaNhan(maTaiKhoan,taskId,subject.getText().toString(),datTieuDe.getText().toString(),note.getText().toString(),dueAt[0],priority.getSelectedItem().toString(),st);
+                    ?coSoDuLieu.taoViecCaNhan(maTaiKhoan,subject.getText().toString().trim(),datTieuDe.getText().toString().trim(),note.getText().toString().trim(),dueAt[0],priority.getSelectedItem().toString())!=-1
+                    :coSoDuLieu.suaViecCaNhan(maTaiKhoan,taskId,subject.getText().toString().trim(),datTieuDe.getText().toString().trim(),note.getText().toString().trim(),dueAt[0],priority.getSelectedItem().toString(),st);
             hienThongBao(ok?"Đã lưu việc cá nhân.":"Không thể lưu việc.");
             if(ok){hopThoai.dismiss();hienThiManHinh();}
         }));
@@ -890,6 +960,152 @@ public class HomeActivity extends AppCompatActivity {
         Cursor a=coSoDuLieu.getReadableDatabase().rawQuery("SELECT l.ma_lop,b.tieu_de,b.han_nop,s.trang_thai,s.diem FROM bai_tap b JOIN lop_hoc_phan l ON l.id=b.lop_id AND l.trang_thai='ACTIVE' JOIN thanh_vien_lop m ON m.lop_id=l.id LEFT JOIN bai_nop s ON s.bai_tap_id=b.id AND s.sinh_vien_id=m.sinh_vien_id WHERE m.sinh_vien_id=? AND b.trang_thai='ACTIVE' ORDER BY b.han_nop",new String[]{String.valueOf(maTaiKhoan)});
         while(a.moveToNext())csv.append("Giáo viên giao,").append(oDuLieuCsv(a.getString(0))).append(',').append(oDuLieuCsv(a.getString(1))).append(',').append(oDuLieuCsv(dinhDangNgay(a.getLong(2)))).append(',').append(oDuLieuCsv(a.isNull(3)?"Chưa nộp":tenTrangThai(a.getString(3)))).append(',').append(a.isNull(4)?"":a.getDouble(4)).append(',').append('\n');a.close();
         Intent share=new Intent(Intent.ACTION_SEND);share.setType("text/csv");share.putExtra(Intent.EXTRA_SUBJECT,"Báo cáo bài tập cá nhân");share.putExtra(Intent.EXTRA_TEXT,csv.toString());startActivity(Intent.createChooser(share,"Xuất dữ liệu CSV"));
+    }
+
+    private void hienHopThoaiXuatExcelBaiTracNghiem(int maBaiTap) {
+        hienHopThoaiChonXuatExcel("Xuất bảng điểm bài trắc nghiệm (.xlsx)", (chiDaLam, luuVaoMay) -> {
+            DatabaseHelper.DuLieuXuatBaiTracNghiem duLieu =
+                    coSoDuLieu.layDuLieuXuatDiemBaiTracNghiem(maTaiKhoan, maBaiTap, chiDaLam);
+            if (duLieu == null) {
+                hienThongBao("Bạn không có quyền xuất điểm của bài trắc nghiệm này.");
+                return;
+            }
+            if (duLieu.danhSach.isEmpty()) {
+                hienThongBao(chiDaLam
+                        ? "Chưa có sinh viên nào hoàn thành bài trắc nghiệm này."
+                        : "Lớp chưa có sinh viên để xuất bảng điểm.");
+                return;
+            }
+            String ngayXuat = dinhDangNgayGio(System.currentTimeMillis());
+            String phamVi = "Bài: " + duLieu.tieuDeBai + (chiDaLam ? " (Chỉ SV đã hoàn thành)" : " (Tất cả SV trong lớp)");
+            XuatExcelDiem.ThongTinTieuDe tieuDe = new XuatExcelDiem.ThongTinTieuDe(
+                    "BẢNG ĐIỂM BÀI TẬP TRẮC NGHIỆM",
+                    duLieu.tenHocPhan,
+                    duLieu.maLop,
+                    phamVi,
+                    ngayXuat);
+            String tenFile = XuatExcelDiem.taoTenTepAnToan("Diem_" + duLieu.maLop + "_" + duLieu.tieuDeBai);
+            try {
+                ByteArrayOutputStream boDem = new ByteArrayOutputStream();
+                XuatExcelDiem.ghiBangDiemBaiTracNghiem(boDem, tieuDe, duLieu.danhSach);
+                thucHienXuatFileExcel(boDem.toByteArray(), tenFile, "Bảng điểm " + duLieu.tieuDeBai, luuVaoMay);
+            } catch (Exception e) {
+                hienThongBao("Không tạo được file Excel: " + (e.getMessage() == null ? "Lỗi hệ thống" : e.getMessage()));
+            }
+        });
+    }
+
+    private void hienHopThoaiXuatExcelMonHoc(int maLop) {
+        hienHopThoaiChonXuatExcel("Xuất bảng điểm trắc nghiệm môn học (.xlsx)", (chiDaLam, luuVaoMay) -> {
+            DatabaseHelper.DuLieuXuatMonTracNghiem duLieu =
+                    coSoDuLieu.layDuLieuXuatDiemMonTracNghiem(maTaiKhoan, maLop, chiDaLam);
+            if (duLieu == null) {
+                hienThongBao("Bạn không có quyền xuất điểm của lớp này.");
+                return;
+            }
+            if (duLieu.tenCacBai.isEmpty()) {
+                hienThongBao("Lớp học phần này chưa có bài tập trắc nghiệm nào.");
+                return;
+            }
+            if (duLieu.danhSach.isEmpty()) {
+                hienThongBao(chiDaLam
+                        ? "Chưa có sinh viên nào làm bài trắc nghiệm trong môn học này."
+                        : "Lớp chưa có sinh viên để xuất bảng điểm.");
+                return;
+            }
+            String ngayXuat = dinhDangNgayGio(System.currentTimeMillis());
+            String phamVi = "Tổng hợp " + duLieu.tenCacBai.size() + " bài trắc nghiệm"
+                    + (chiDaLam ? " (Chỉ SV đã làm)" : " (Tất cả SV trong lớp)");
+            XuatExcelDiem.ThongTinTieuDe tieuDe = new XuatExcelDiem.ThongTinTieuDe(
+                    "BẢNG TỔNG HỢP ĐIỂM TRẮC NGHIỆM MÔN HỌC",
+                    duLieu.tenHocPhan,
+                    duLieu.maLop,
+                    phamVi,
+                    ngayXuat);
+            String tenFile = XuatExcelDiem.taoTenTepAnToan("Bang_diem_trac_nghiem_" + duLieu.maLop);
+            try {
+                ByteArrayOutputStream boDem = new ByteArrayOutputStream();
+                XuatExcelDiem.ghiBangDiemMonTracNghiem(boDem, tieuDe, duLieu.tenCacBai, duLieu.danhSach);
+                thucHienXuatFileExcel(boDem.toByteArray(), tenFile, "Bảng điểm trắc nghiệm " + duLieu.maLop, luuVaoMay);
+            } catch (Exception e) {
+                hienThongBao("Không tạo được file Excel: " + (e.getMessage() == null ? "Lỗi hệ thống" : e.getMessage()));
+            }
+        });
+    }
+
+    private interface XuLyXuatExcel {
+        void thucHien(boolean chiSinhVienDaLam, boolean luuVaoMay);
+    }
+
+    private void hienHopThoaiChonXuatExcel(String tieuDe, XuLyXuatExcel xuLy) {
+        LinearLayout khung = taoKhungBieuMau();
+        TextView nhanPhamVi = new TextView(this);
+        nhanPhamVi.setText("Chọn danh sách sinh viên cần xuất:");
+        nhanPhamVi.setTextColor(MAU_CHU);
+        nhanPhamVi.setTextSize(13);
+        nhanPhamVi.setTypeface(null, Typeface.BOLD);
+        khung.addView(nhanPhamVi);
+
+        Spinner chonPhamVi = new Spinner(this);
+        chonPhamVi.setAdapter(taoBoChonChu(new String[]{
+                "Chỉ sinh viên đã hoàn thành bài trắc nghiệm",
+                "Tất cả sinh viên trong lớp (gồm cả chưa làm)"
+        }));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = doiDonViDp(6);
+        khung.addView(chonPhamVi, lp);
+
+        TextView ghiChu = new TextView(this);
+        ghiChu.setText("Tệp xuất ra có định dạng Excel chuẩn (.xlsx), mở trực tiếp bằng Microsoft Excel hoặc Google Sheets.");
+        ghiChu.setTextColor(MAU_PHU);
+        ghiChu.setTextSize(12);
+        LinearLayout.LayoutParams lpGhiChu = new LinearLayout.LayoutParams(-1, -2);
+        lpGhiChu.topMargin = doiDonViDp(10);
+        khung.addView(ghiChu, lpGhiChu);
+
+        new AlertDialog.Builder(this)
+                .setTitle(tieuDe)
+                .setView(khung)
+                .setNegativeButton("Hủy", null)
+                .setNeutralButton("Chia sẻ", (d, w) -> xuLy.thucHien(chonPhamVi.getSelectedItemPosition() == 0, false))
+                .setPositiveButton("Lưu vào máy", (d, w) -> xuLy.thucHien(chonPhamVi.getSelectedItemPosition() == 0, true))
+                .show();
+    }
+
+    private void thucHienXuatFileExcel(byte[] noiDungXlsx, String tenFile, String tieuDeChiaSe, boolean luuVaoMay) {
+        if (luuVaoMay) {
+            try {
+                File tepTam = new File(getCacheDir(), "excel_pending.xlsx");
+                try (FileOutputStream fos = new FileOutputStream(tepTam)) {
+                    fos.write(noiDungXlsx);
+                }
+                duongDanExcelTam = tepTam.getAbsolutePath();
+                boLuuFileExcel.launch(tenFile);
+            } catch (Exception e) {
+                duongDanExcelTam = "";
+                hienThongBao("Thiết bị không hỗ trợ chọn thư mục lưu tệp. Hãy thử tùy chọn Chia sẻ.");
+            }
+            return;
+        }
+        try {
+            File thuMucXuat = new File(getFilesDir(), "exports");
+            if (!thuMucXuat.exists() && !thuMucXuat.mkdirs()) {
+                throw new IOException("Không tạo được thư mục tạm để xuất tệp.");
+            }
+            File tepXuat = new File(thuMucXuat, tenFile);
+            try (FileOutputStream fos = new FileOutputStream(tepXuat)) {
+                fos.write(noiDungXlsx);
+            }
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", tepXuat);
+            Intent share = new Intent(Intent.ACTION_SEND);
+            share.setType(XuatExcelDiem.MIME_XLSX);
+            share.putExtra(Intent.EXTRA_SUBJECT, tieuDeChiaSe);
+            share.putExtra(Intent.EXTRA_STREAM, uri);
+            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(share, "Chia sẻ file Excel (.xlsx)"));
+        } catch (Exception e) {
+            hienThongBao("Không chia sẻ được file Excel: " + (e.getMessage() == null ? "Lỗi tệp" : e.getMessage()));
+        }
     }
 
     private void chonNgayGio(long initial,java.util.function.LongConsumer consumer){Calendar calendar=Calendar.getInstance();calendar.setTimeInMillis(initial);new DatePickerDialog(this,(view,y,m,day)->{Calendar chosen=Calendar.getInstance();chosen.set(y,m,day);new TimePickerDialog(this,(v,h,min)->{chosen.set(Calendar.HOUR_OF_DAY,h);chosen.set(Calendar.MINUTE,min);chosen.set(Calendar.SECOND,0);consumer.accept(chosen.getTimeInMillis());},calendar.get(Calendar.HOUR_OF_DAY),calendar.get(Calendar.MINUTE),true).show();},calendar.get(Calendar.YEAR),calendar.get(Calendar.MONTH),calendar.get(Calendar.DAY_OF_MONTH)).show();}
@@ -916,7 +1132,67 @@ public class HomeActivity extends AppCompatActivity {
     private int demBanGhi(SQLiteDatabase d,String sql){Cursor c=d.rawQuery(sql,null);int demBanGhi=c.moveToFirst()?c.getInt(0):0;c.close();return demBanGhi;}
     private String tenLop(int id){Cursor c=coSoDuLieu.getReadableDatabase().rawQuery("SELECT ma_lop||' · '||ten_hoc_phan FROM lop_hoc_phan WHERE id=?",new String[]{String.valueOf(id)});String s=c.moveToFirst()?c.getString(0):"";c.close();return s;}
     private String layTenTep(Uri uri){String ten="Tệp đính kèm";Cursor c=null;try{c=getContentResolver().query(uri,null,null,null,null);if(c!=null&&c.moveToFirst()){int i=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(i>=0)ten=c.getString(i);}}catch(Exception ignored){}finally{if(c!=null)c.close();}return ten;}
-    private void moTep(String value){if(value==null||value.isEmpty())return;try{Uri uri=Uri.parse(value);Intent intent=new Intent(Intent.ACTION_VIEW);String mime=getContentResolver().getType(uri);if(mime==null)intent.setData(uri);else intent.setDataAndType(uri,mime);intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(intent);}catch(Exception e){hienThongBao("Không mở được tệp đính kèm trên thiết bị.");}}
+    private void moTep(String value) {
+        if (value == null || value.isEmpty()) return;
+        Uri uri = Uri.parse(value);
+        if ("file".equalsIgnoreCase(uri.getScheme()) && uri.getPath() != null) {
+            try {
+                File tep = new File(uri.getPath()).getCanonicalFile();
+                File thuMucNoiBo = getFilesDir().getCanonicalFile();
+                if (tep.exists() && tep.getPath().startsWith(thuMucNoiBo.getPath())) {
+                    uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", tep);
+                }
+            } catch (Exception ignored) { }
+        }
+        String mime = getContentResolver().getType(uri);
+        if (mime == null) {
+            String thap = value.toLowerCase(Locale.ROOT);
+            if (thap.endsWith(".txt")) mime = "text/plain";
+            else if (thap.endsWith(".csv")) mime = "text/csv";
+            else if (thap.endsWith(".pdf")) mime = "application/pdf";
+            else if (thap.endsWith(".xlsx")) mime = XuatExcelDiem.MIME_XLSX;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            if (mime == null) intent.setData(uri); else intent.setDataAndType(uri, mime);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(intent);
+        } catch (Exception e) {
+            if (hienThiXemTruocTepVanBan(uri, mime)) return;
+            hienThongBao("Không mở được tệp đính kèm trên thiết bị.");
+        }
+    }
+
+    private boolean hienThiXemTruocTepVanBan(Uri uri, String mime) {
+        boolean laVanBan = mime != null && mime.startsWith("text/");
+        if (!laVanBan && uri.toString().toLowerCase(Locale.ROOT).endsWith(".txt")) laVanBan = true;
+        if (!laVanBan) return false;
+        try (InputStream luong = getContentResolver().openInputStream(uri)) {
+            if (luong == null) return false;
+            StringBuilder noiDung = new StringBuilder();
+            try (BufferedReader doc = new BufferedReader(new InputStreamReader(luong, StandardCharsets.UTF_8))) {
+                String dong;
+                while ((dong = doc.readLine()) != null && noiDung.length() < 32768) {
+                    noiDung.append(dong).append('\n');
+                }
+            }
+            TextView tv = new TextView(this);
+            tv.setText(noiDung.toString().trim());
+            tv.setTextColor(MAU_CHU);
+            tv.setTextSize(14);
+            tv.setPadding(doiDonViDp(20), doiDonViDp(12), doiDonViDp(20), doiDonViDp(12));
+            ScrollView cuon = new ScrollView(this);
+            cuon.addView(tv);
+            new AlertDialog.Builder(this)
+                    .setTitle(layTenTep(uri))
+                    .setView(cuon)
+                    .setPositiveButton("Đóng", null)
+                    .show();
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
     private String oDuLieuCsv(String value){if(value==null)return "\"\"";return "\""+value.replace("\"","\"\"").replace("\n"," ")+"\"";}
     private int doiDonViDp(int px){return Math.round(px*getResources().getDisplayMetrics().density);}
     private void hienThongBao(String text){Toast.makeText(this,text,Toast.LENGTH_SHORT).show();}
