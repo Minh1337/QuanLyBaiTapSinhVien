@@ -61,8 +61,8 @@ public class TroLyFaq {
         }
         if (q.contains("cach nop bai") || q.equals("nop bai"))
             return "Vào Lớp của tôi, chọn lớp rồi chọn bài tập. Với bài tự luận, nhập nội dung hoặc chọn tệp và bấm Nộp bài. Với bài trắc nghiệm, chọn đáp án rồi bấm Nộp. Hãy kiểm tra hạn nộp trước khi gửi.";
-        if (q.contains("lam lai trac nghiem"))
-            return "Mở bài trắc nghiệm đã nộp. Nếu giáo viên cho phép nhiều lượt và bài còn hạn, nút Làm lại sẽ xuất hiện. Lượt đã nộp không sửa được.";
+        if (q.contains("lam lai trac nghiem") || q.contains("xem lai"))
+            return "Mở bài trắc nghiệm đã nộp rồi chạm vào từng lượt đã làm để xem lại điểm và đáp án bạn đã chọn (đáp án đúng không hiển thị). Nếu giáo viên cho phép nhiều lượt và bài còn hạn, nút Làm lại sẽ xuất hiện.";
         if (q.contains("viec ca nhan"))
             return "Vào Việc cá nhân để thêm môn, tên việc, hạn và mức ưu tiên. Việc cá nhân chỉ thuộc tài khoản của bạn.";
         return khongHieu();

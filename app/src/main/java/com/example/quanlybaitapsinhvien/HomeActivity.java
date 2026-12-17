@@ -499,6 +499,14 @@ public class HomeActivity extends AppCompatActivity {
         if("RESUBMIT".equals(state))themMucDanhSach("Yêu cầu sửa bài",feedback==null?"Giáo viên yêu cầu cập nhật bài.":feedback,"",null);
 
         if(laTracNghiem){
+            ArrayList<DatabaseHelper.LanLamTracNghiem> lichSuLuot = coSoDuLieu.layLichSuLamTracNghiem(maTaiKhoan, maBaiTapHienTai);
+            for (DatabaseHelper.LanLamTracNghiem luot : lichSuLuot) {
+                themMucDanhSach(
+                        "Lượt " + luot.lanThu + " · " + luot.diem + " / 10 điểm",
+                        "Nộp lúc " + dinhDangNgayGio(luot.nopLuc),
+                        "Xem lại bài làm",
+                        () -> hienThiHopThoaiXemLaiTracNghiem(luot));
+            }
             boolean conLuot=soLuotDaLam<soLanToiDa;
             boolean duocLam=conLuot&&(state==null||due>System.currentTimeMillis());
             if(duocLam){String nutBai=soLuotDaLam==0?(due<System.currentTimeMillis()?"Làm trắc nghiệm trễ":"Làm trắc nghiệm"):"Làm lại";themNutCuoiManHinh(nutBai,()->hienThiHopThoaiTracNghiem(soLanToiDa));}
@@ -535,6 +543,62 @@ public class HomeActivity extends AppCompatActivity {
             }).show();
         }));
         hopThoai.show();
+    }
+
+    private void hienThiHopThoaiXemLaiTracNghiem(DatabaseHelper.LanLamTracNghiem luot) {
+        ArrayList<DatabaseHelper.ChiTietDapAnDaChon> danhSachCau =
+                coSoDuLieu.layDapAnDaChonCuaLanLam(maTaiKhoan, luot.id);
+        if (danhSachCau.isEmpty()) {
+            hienThongBao("Không có dữ liệu đáp án cho lượt làm này.");
+            return;
+        }
+        ScrollView cuon = new ScrollView(this);
+        LinearLayout noiDung = new LinearLayout(this);
+        noiDung.setOrientation(LinearLayout.VERTICAL);
+        noiDung.setPadding(doiDonViDp(20), doiDonViDp(8), doiDonViDp(20), doiDonViDp(8));
+        cuon.addView(noiDung);
+
+        TextView tomTat = new TextView(this);
+        tomTat.setText("Điểm đạt được: " + luot.diem + " / 10\nNộp lúc: " + dinhDangNgayGio(luot.nopLuc)
+                + "\nChỉ hiển thị điểm và đáp án bạn đã chọn.");
+        tomTat.setTextColor(MAU_TIM);
+        tomTat.setTextSize(13);
+        tomTat.setTypeface(null, Typeface.BOLD);
+        tomTat.setPadding(doiDonViDp(12), doiDonViDp(10), doiDonViDp(12), doiDonViDp(10));
+        tomTat.setBackgroundResource(R.drawable.bg_home_pill);
+        LinearLayout.LayoutParams lpTomTat = new LinearLayout.LayoutParams(-1, -2);
+        lpTomTat.bottomMargin = doiDonViDp(10);
+        noiDung.addView(tomTat, lpTomTat);
+
+        for (DatabaseHelper.ChiTietDapAnDaChon cau : danhSachCau) {
+            StringBuilder vanBan = new StringBuilder();
+            vanBan.append("Câu ").append(cau.thuTu).append(". ").append(cau.noiDung);
+            for (int i = 0; i < cau.luaChon.length; i++) {
+                char kyHieu = "ABCD".charAt(i);
+                vanBan.append('\n').append(kyHieu).append(". ").append(cau.luaChon[i]);
+                if (i == cau.dapAnChon) vanBan.append("  [Đã chọn]");
+            }
+            String dapAnChonText = (cau.dapAnChon >= 0 && cau.dapAnChon < 4)
+                    ? ("ABCD".charAt(cau.dapAnChon) + ". " + cau.luaChon[cau.dapAnChon])
+                    : "Chưa chọn";
+            vanBan.append("\n\nBạn đã chọn: ").append(dapAnChonText);
+
+            TextView theCau = new TextView(this);
+            theCau.setText(vanBan.toString());
+            theCau.setTextColor(MAU_CHU);
+            theCau.setTextSize(14);
+            theCau.setPadding(doiDonViDp(12), doiDonViDp(10), doiDonViDp(12), doiDonViDp(10));
+            theCau.setBackgroundResource(R.drawable.bg_home_card);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = doiDonViDp(8);
+            noiDung.addView(theCau, lp);
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Lượt " + luot.lanThu + " · " + luot.diem + " / 10 điểm")
+                .setView(cuon)
+                .setPositiveButton("Đóng", null)
+                .show();
     }
 
     private String thoiGianConLai(long hanNop){

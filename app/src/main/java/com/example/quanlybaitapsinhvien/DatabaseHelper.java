@@ -343,6 +343,83 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return soLan;
     }
 
+    /** Thông tin một lượt làm bài trắc nghiệm đã nộp của sinh viên. */
+    public static final class LanLamTracNghiem {
+        public final int id;
+        public final int lanThu;
+        public final long nopLuc;
+        public final double diem;
+
+        public LanLamTracNghiem(int id, int lanThu, long nopLuc, double diem) {
+            this.id = id;
+            this.lanThu = lanThu;
+            this.nopLuc = nopLuc;
+            this.diem = diem;
+        }
+    }
+
+    /** Một câu hỏi cùng phương án sinh viên đã chọn trong một lượt làm (không chứa đáp án đúng). */
+    public static final class ChiTietDapAnDaChon {
+        public final int thuTu;
+        public final String noiDung;
+        public final String[] luaChon;
+        public final int dapAnChon;
+
+        public ChiTietDapAnDaChon(int thuTu, String noiDung, String a, String b, String c, String d, int dapAnChon) {
+            this.thuTu = thuTu;
+            this.noiDung = noiDung == null ? "" : noiDung;
+            this.luaChon = new String[]{
+                    a == null ? "" : a,
+                    b == null ? "" : b,
+                    c == null ? "" : c,
+                    d == null ? "" : d
+            };
+            this.dapAnChon = dapAnChon;
+        }
+    }
+
+    public ArrayList<LanLamTracNghiem> layLichSuLamTracNghiem(int maSinhVien, int maBaiTap) {
+        ArrayList<LanLamTracNghiem> ketQua = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT h.id, h.lan_thu, h.nop_luc, h.diem " +
+                        "FROM " + BANG_LAN_LAM_TRAC_NGHIEM + " h " +
+                        "JOIN " + BANG_BAI_TAP + " b ON b.id=h.bai_tap_id " +
+                        "JOIN " + BANG_LOP_HOC_PHAN + " l ON l.id=b.lop_id " +
+                        "JOIN " + BANG_THANH_VIEN_LOP + " m ON m.lop_id=l.id AND m.sinh_vien_id=h.sinh_vien_id " +
+                        "JOIN " + BANG_TAI_KHOAN + " u ON u.id=h.sinh_vien_id AND u.vai_tro='STUDENT' AND u.trang_thai=1 " +
+                        "WHERE h.bai_tap_id=? AND h.sinh_vien_id=? AND b.loai_bai='TRAC_NGHIEM' AND b.trang_thai='ACTIVE' AND l.trang_thai='ACTIVE' " +
+                        "ORDER BY h.lan_thu ASC",
+                new String[]{String.valueOf(maBaiTap), String.valueOf(maSinhVien)});
+        while (c.moveToNext()) {
+            ketQua.add(new LanLamTracNghiem(c.getInt(0), c.getInt(1), c.getLong(2), c.getDouble(3)));
+        }
+        c.close();
+        return ketQua;
+    }
+
+    public ArrayList<ChiTietDapAnDaChon> layDapAnDaChonCuaLanLam(int maSinhVien, int maLanLam) {
+        ArrayList<ChiTietDapAnDaChon> ketQua = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT q.thu_tu, q.noi_dung, q.lua_chon_a, q.lua_chon_b, q.lua_chon_c, q.lua_chon_d, d.dap_an_chon " +
+                        "FROM " + BANG_DAP_AN_LAN_LAM + " d " +
+                        "JOIN " + BANG_LAN_LAM_TRAC_NGHIEM + " h ON h.id=d.lan_lam_id " +
+                        "JOIN " + BANG_CAU_HOI_TRAC_NGHIEM + " q ON q.id=d.cau_hoi_id " +
+                        "JOIN " + BANG_BAI_TAP + " b ON b.id=h.bai_tap_id " +
+                        "JOIN " + BANG_LOP_HOC_PHAN + " l ON l.id=b.lop_id " +
+                        "JOIN " + BANG_THANH_VIEN_LOP + " m ON m.lop_id=l.id AND m.sinh_vien_id=h.sinh_vien_id " +
+                        "JOIN " + BANG_TAI_KHOAN + " u ON u.id=h.sinh_vien_id AND u.vai_tro='STUDENT' AND u.trang_thai=1 " +
+                        "WHERE h.id=? AND h.sinh_vien_id=? AND b.loai_bai='TRAC_NGHIEM' AND b.trang_thai='ACTIVE' AND l.trang_thai='ACTIVE' " +
+                        "ORDER BY q.thu_tu ASC",
+                new String[]{String.valueOf(maLanLam), String.valueOf(maSinhVien)});
+        while (c.moveToNext()) {
+            ketQua.add(new ChiTietDapAnDaChon(
+                    c.getInt(0), c.getString(1), c.getString(2), c.getString(3),
+                    c.getString(4), c.getString(5), c.getInt(6)));
+        }
+        c.close();
+        return ketQua;
+    }
+
     public ArrayList<CauHoiTracNghiem> layCauHoiTracNghiem(int maTaiKhoan, int maBaiTap) {
         ArrayList<CauHoiTracNghiem> danhSachCauHoi = new ArrayList<>();
         SQLiteDatabase coSoDuLieu = getReadableDatabase();
