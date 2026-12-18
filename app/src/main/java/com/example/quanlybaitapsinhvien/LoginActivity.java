@@ -28,6 +28,25 @@ public class LoginActivity extends AppCompatActivity {
         nutDangNhap.setOnClickListener(v -> dangNhap());
         nutQuayLai.setOnClickListener(v -> finish());
         nutQuenMatKhau.setOnClickListener(v -> startActivity(new Intent(this, QuenMatKhauActivity.class)));
+        
+        View btnSampleAdmin = findViewById(R.id.btnSampleAdmin);
+        View btnSampleTeacher = findViewById(R.id.btnSampleTeacher);
+        View btnSampleStudent = findViewById(R.id.btnSampleStudent);
+
+        btnSampleAdmin.setOnClickListener(v -> {
+            oEmail.setText("admin@gmail.com");
+            oMatKhau.setText("admin123");
+        });
+
+        btnSampleTeacher.setOnClickListener(v -> {
+            oEmail.setText("gv.nguyen@gmail.com");
+            oMatKhau.setText("123456");
+        });
+
+        btnSampleStudent.setOnClickListener(v -> {
+            oEmail.setText("sv.le@gmail.com");
+            oMatKhau.setText("123456");
+        });
     }
 
     private void dangNhap() {
